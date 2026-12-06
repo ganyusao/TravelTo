@@ -15,7 +15,7 @@ export const destinationsList: Destination[] = [
     name: "Sa Pa, Lào Cai",
     province: "Tỉnh Lào Cai",
     shortDescription: "Thành phố trong sương với những thửa ruộng bậc thang kỳ vĩ và bản sắc văn hóa vùng cao độc đáo.",
-    imageUrl: "/destinations/sapa.png",
+    imageUrl: "/destinations/sapa.webp",
     markdownContent: `
 # Khám Phá Sa Pa - Nơi Đất Trời Giao Thoa
 
@@ -53,7 +53,7 @@ Không chỉ có cảnh sắc, ẩm thực Sa Pa mang một phong vị núi rừ
     name: "Vịnh Hạ Long",
     province: "Tỉnh Quảng Ninh",
     shortDescription: "Di sản thiên nhiên thế giới với hàng ngàn hòn đảo đá vôi nhô lên từ mặt nước xanh ngọc bích.",
-    imageUrl: "/destinations/halong.png",
+    imageUrl: "/destinations/halong.webp",
     markdownContent: `
 # Vịnh Hạ Long - Tuyệt Tác Kiến Trúc Của Mẹ Thiên Nhiên
 
@@ -87,7 +87,7 @@ Vịnh Hạ Long chính là viên ngọc lục bảo của nước Việt, mang 
     name: "Đà Nẵng",
     province: "Thành phố Đà Nẵng",
     shortDescription: "Thành phố đáng sống nhất Việt Nam với những bãi biển đẹp, núi non hùng vĩ và các công trình biểu tượng.",
-    imageUrl: "/destinations/danang.png",
+    imageUrl: "/destinations/danang.webp",
     markdownContent: `
 # Đà Nẵng - Thành Phố Đáng Sống Nhất Việt Nam
 
@@ -124,7 +124,7 @@ Phồn vinh nhưng bình dị, sang trọng nhưng lại rất mộc mạc - đ�
     name: "Phú Quốc",
     province: "Tỉnh Kiên Giang",
     shortDescription: "Đảo ngọc thiên đường với những bãi cát trắng trải dài, nước biển trong vắt và hải sản phong phú.",
-    imageUrl: "/destinations/phuquoc.png",
+    imageUrl: "/destinations/phuquoc.webp",
     markdownContent: `
 # Phú Quốc - Đảo Ngọc Tiên Cảnh Của Phương Nam
 

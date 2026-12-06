@@ -4,6 +4,7 @@ import com.nhattVim.TravelTo.auth.dto.AuthResponse;
 import com.nhattVim.TravelTo.auth.dto.EmailPasswordLoginRequest;
 import com.nhattVim.TravelTo.auth.dto.ForgotPasswordDto;
 import com.nhattVim.TravelTo.auth.dto.GoogleAuthRequest;
+import com.nhattVim.TravelTo.auth.dto.RegisterRequest;
 import com.nhattVim.TravelTo.auth.dto.ResetPasswordDto;
 import com.nhattVim.TravelTo.auth.dto.SetPasswordRequest;
 import com.nhattVim.TravelTo.auth.dto.VerifyResetCodeDto;
@@ -49,6 +50,11 @@ public class AuthController {
   @PostMapping("/login")
   ResponseEntity<AuthResponse> loginWithPassword(@Valid @RequestBody EmailPasswordLoginRequest request) {
     return ResponseEntity.ok(googleAuthService.authenticateWithPassword(request));
+  }
+
+  @PostMapping("/register")
+  ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+    return ResponseEntity.ok(googleAuthService.register(request));
   }
 
   @PostMapping("/password")

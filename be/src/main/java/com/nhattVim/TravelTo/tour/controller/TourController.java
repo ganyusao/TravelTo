@@ -25,14 +25,18 @@ public class TourController {
 
   @GetMapping("/tours")
   PagedResponse<TourListItemResponse> getTours(
+      @RequestParam(required = false) String q,
       @RequestParam(required = false) String provinceCode,
       @RequestParam(required = false) String departureLocation,
       @RequestParam(required = false) String destinationLocation,
       @RequestParam(required = false) BigDecimal minPrice,
       @RequestParam(required = false) BigDecimal maxPrice,
+      @RequestParam(required = false) Integer minDays,
+      @RequestParam(required = false) Integer maxDays,
+      @RequestParam(required = false) String sort,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "9") int size) {
-    return tourService.getTours(provinceCode, departureLocation, destinationLocation, minPrice, maxPrice, page, size);
+    return tourService.getTours(q, provinceCode, departureLocation, destinationLocation, minPrice, maxPrice, minDays, maxDays, sort, page, size);
   }
 
   @GetMapping("/tours/filters")

@@ -21,7 +21,12 @@ public record TourDetailResponse(
         int slotsAvailable,
         Instant createdAt,
         List<TourDepartureResponse> departures,
-        TourAdditionalInfo additionalInfo) {
+        TourAdditionalInfo additionalInfo,
+        String itinerary,
+        String includedServices,
+        String excludedServices,
+        Double averageRating,
+        long reviewCount) {
 
     public record TourAdditionalInfo(
             String attractions,

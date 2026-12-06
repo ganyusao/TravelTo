@@ -28,5 +28,8 @@ public record AdminTourUpsertRequest(
     String transport,
     String promotion,
     String notes,
+    String itinerary,
+    String includedServices,
+    String excludedServices,
     @NotNull(message = "status không được để trống") TourStatus status) {
 }

@@ -1,8 +1,6 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState, useEffect, useMemo } from "react";
+import { Calendar, Clock, MapPin, Star, Compass, Users } from "lucide-react";
 import { formatCurrencyVnd } from "@/lib/format";
 import { TourItem } from "@/types/travel";
 import { IconFavoriteButton } from "./icon-favorite-button";
@@ -10,165 +8,117 @@ import { IconFavoriteButton } from "./icon-favorite-button";
 interface HorizontalTourCardProps {
   tour: TourItem;
   token?: string;
+  initialWished?: boolean;
+  priority?: boolean;
 }
 
-export function HorizontalTourCard({ tour, token }: HorizontalTourCardProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [showLeftArrow, setShowLeftArrow] = useState(false);
-  const [showRightArrow, setShowRightArrow] = useState(false);
+function formatShortDate(dateString: string) {
+  const parts = dateString.split("-");
+  if (parts.length === 3) return `${parts[2]}/${parts[1]}`;
+  return dateString;
+}
 
-  // Format YYYY-MM-DD to DD/MM
-  const formatDate = (dateString: string) => {
-    const parts = dateString.split("-");
-    if (parts.length === 3) return `${parts[2]}/${parts[1]}`;
-    return dateString;
-  };
-
-  const datesToDisplay = useMemo(() => {
-    return tour.nextDepartures && tour.nextDepartures.length > 0
-      ? tour.nextDepartures
-      : [];
-  }, [tour.nextDepartures]);
-
-  const checkScroll = () => {
-    if (scrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-      setShowLeftArrow(scrollLeft > 0);
-      setShowRightArrow(Math.ceil(scrollLeft + clientWidth) < scrollWidth);
-    }
-  };
-
-  useEffect(() => {
-    checkScroll();
-    window.addEventListener("resize", checkScroll);
-    return () => window.removeEventListener("resize", checkScroll);
-  }, [datesToDisplay]);
-
-  const scrollDates = (direction: "left" | "right") => {
-    if (scrollRef.current) {
-      const scrollAmount = 150;
-      scrollRef.current.scrollBy({
-        left: direction === "left" ? -scrollAmount : scrollAmount,
-        behavior: "smooth",
-      });
-      setTimeout(checkScroll, 300);
-    }
-  };
+export function HorizontalTourCard({
+  tour,
+  token,
+  initialWished = false,
+  priority = false,
+}: HorizontalTourCardProps) {
+  const datesToDisplay = tour.nextDepartures?.slice(0, 6) ?? [];
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white sm:flex-row h-full sm:h-auto w-full min-w-0">
-      {/* Left Side (Image & Badges) */}
-      <div className="relative h-64 w-full shrink-0 overflow-hidden sm:h-auto sm:w-[320px] md:w-90">
+    <article className="group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#d6e6df] bg-white transition hover:border-[#128564]/50 sm:flex-row">
+      {/* Left Image */}
+      <div className="relative h-56 w-full shrink-0 overflow-hidden bg-[#edf6f1] sm:h-auto sm:w-72 md:w-80">
         <Image
-          src={tour.imageUrl}
+          src={tour.imageUrl || "/destinations/halong.webp"}
           alt={tour.title}
           fill
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          priority={priority}
+          fetchPriority={priority ? "high" : undefined}
+          loading={priority ? "eager" : "lazy"}
+          quality={70}
+          sizes="(max-width: 640px) 92vw, 320px"
+          className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
         />
-        {/* Heart icon top left */}
-        <IconFavoriteButton tourId={tour.id} token={token} />
+        <IconFavoriteButton tourId={tour.id} token={token} initialWished={initialWished} />
+        {tour.averageRating ? (
+          <div className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-lg bg-white/95 px-2.5 py-1 text-xs font-bold text-[#0b2820] shadow-sm">
+            <Star className="h-3.5 w-3.5 fill-[#e59a00] text-[#e59a00]" aria-hidden="true" />
+            <span>{tour.averageRating.toFixed(1)}</span>
+            {tour.reviewCount ? (
+              <span className="font-normal text-[#3d5a52]">({tour.reviewCount})</span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      {/* Right Side (Content) */}
-      <div className="flex grow flex-col p-5 min-w-0">
-        {/* Title */}
-        <h3 className="line-clamp-2 text-xl font-bold text-gray-900 transition-colors hover:text-[#0a7d59]">
-          <Link href={`/tours/${tour.id}`}>
-            {tour.title}
-          </Link>
-        </h3>
+      {/* Right Content */}
+      <div className="flex min-w-0 grow flex-col p-5">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#128564]">
+          <span className="rounded-md bg-[#edf6f1] px-2.5 py-0.5">{tour.provinceName}</span>
+          <span className="font-mono text-[#3d5a52]">#{tour.provinceCode}-{tour.id}</span>
+        </div>
 
-        {/* Info Grid */}
-        <div className="mt-4 flex flex-col gap-y-3 sm:grid sm:grid-cols-2 text-sm text-gray-700">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-gray-500 shrink-0">Mã tour:</span>
-            <span className="font-semibold text-gray-900 truncate">{tour.provinceCode}{tour.id}</span>
+        <h3 className="mt-2 line-clamp-2 text-xl font-bold text-[#0b2820] transition-colors group-hover:text-[#128564]">
+          <Link href={`/tours/${tour.id}`}>{tour.title}</Link>
+        </h3>
+        <p className="mt-1 line-clamp-2 text-sm text-[#3d5a52]">{tour.summary}</p>
+
+        {/* Metadata Grid */}
+        <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-[#3d5a52]">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#128564]" aria-hidden="true" />
+            <span className="truncate font-medium text-[#0b2820]">{tour.departureLocation}</span>
           </div>
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-gray-500 shrink-0">Khởi hành:</span>
-            <span className="font-semibold text-[#0a7d59] truncate">{tour.departureLocation}</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-[#128564]" aria-hidden="true" />
+            <span className="font-medium text-[#0b2820]">{tour.days}N{tour.nights}Đ</span>
           </div>
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-gray-500 shrink-0">Thời gian:</span>
-            <span className="font-semibold text-gray-900 truncate">{tour.days}N{tour.nights}Đ</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Compass className="h-3.5 w-3.5 shrink-0 text-[#128564]" aria-hidden="true" />
+            <span className="truncate font-medium text-[#0b2820]">
+              {tour.transport || "Xe du lịch / Máy bay"}
+            </span>
           </div>
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-gray-500 shrink-0">Phương tiện:</span>
-            <span className="font-semibold text-gray-900 truncate">Máy bay</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Users className="h-3.5 w-3.5 shrink-0 text-[#128564]" aria-hidden="true" />
+            <span className="font-semibold text-[#0b2820]">Còn {tour.slotsAvailable} chỗ</span>
           </div>
         </div>
 
-        {/* Departure Dates with Nativr/Custom Scroll */}
-        <div className="mt-4 flex items-center gap-4 text-sm w-full min-w-0 overflow-hidden">
-          <div className="flex items-center gap-2 text-gray-700 shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-5 w-5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
-            </svg>
-            <span className="hidden sm:inline shrink-0">Khởi hành:</span>
-          </div>
-
+        {/* Departure Dates Strip */}
+        <div className="mt-4 flex items-center gap-2.5 overflow-x-auto no-scrollbar py-0.5">
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#3d5a52]">
+            <Calendar className="h-3.5 w-3.5 text-[#128564]" aria-hidden="true" />
+            Khởi hành:
+          </span>
           {datesToDisplay.length > 0 ? (
-            <div className="relative flex-1 min-w-0 flex items-center group/dates">
-              {/* Left Gradient & Arrow */}
-              {showLeftArrow && (
-                <div className="absolute left-0 top-0 bottom-0 w-8 bg-linear-to-r from-white to-transparent z-10 flex items-center justify-start">
-                  <button
-                    onClick={(e) => { e.preventDefault(); scrollDates("left"); }}
-                    className="h-5 w-5 flex items-center justify-center rounded-full bg-white shadow-md border border-gray-100 text-gray-600 hover:text-[#0a7d59] transition hover:scale-110"
-                    aria-label="Scroll left"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
-                  </button>
-                </div>
-              )}
-
-              <div
-                ref={scrollRef}
-                onScroll={checkScroll}
-                className="flex items-center gap-2 overflow-x-auto whitespace-nowrap scrollbar-hide w-full scroll-smooth px-1"
-                style={{ msOverflowStyle: "none", scrollbarWidth: "none" }}
+            datesToDisplay.map((date) => (
+              <Link
+                key={date}
+                href={`/tours/${tour.id}?date=${date}#lich-khoi-hanh`}
+                className="shrink-0 rounded-lg border border-[#b54315]/40 bg-[#fff8f5] px-2.5 py-1 font-mono text-xs font-semibold text-[#b54315] transition hover:bg-[#b54315] hover:text-white"
               >
-                {datesToDisplay.map((date, idx) => (
-                  <Link
-                    href={`/tours/${tour.id}?date=${date}#lich-khoi-hanh`}
-                    key={idx}
-                    className="shrink-0 rounded-md border border-[#e3241b] bg-white px-2.5 py-2 text-[11px] font-bold text-[#e3241b] transition hover:bg-[#e3241b] hover:text-white"
-                  >
-                    {formatDate(date)}
-                  </Link>
-                ))}
-              </div>
-
-              {/* Right Gradient & Arrow */}
-              {showRightArrow && (
-                <div className="absolute right-0 top-0 bottom-0 w-8 bg-linear-to-l from-white to-transparent z-10 flex items-center justify-end">
-                  <button
-                    onClick={(e) => { e.preventDefault(); scrollDates("right"); }}
-                    className="h-5 w-5 flex items-center justify-center rounded-full bg-white shadow-md border border-gray-100 text-gray-600 hover:text-[#0a7d59] transition hover:scale-110"
-                    aria-label="Scroll right"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
-                  </button>
-                </div>
-              )}
-            </div>
+                {formatShortDate(date)}
+              </Link>
+            ))
           ) : (
-            <span className="text-xs text-gray-400 italic">Đang cập nhật lịch</span>
+            <span className="text-xs italic text-[#3d5a52]">Đang cập nhật lịch</span>
           )}
         </div>
 
-        {/* Price & Action */}
-        <div className="mt-4 sm:mt-auto pt-4 border-t border-dashed border-gray-200 flex flex-col justify-between sm:flex-row sm:items-end">
+        {/* Footer Price & CTA */}
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-dashed border-[#d6e6df] pt-4 sm:mt-auto">
           <div>
-            <p className="text-sm text-gray-500">Giá từ:</p>
-            <p className="text-2xl font-bold text-[#e3241b] flex items-end gap-1">
+            <p className="text-xs text-[#3d5a52]">Giá trọn gói từ</p>
+            <p className="font-mono text-2xl font-extrabold tabular-nums text-[#b54315]">
               {formatCurrencyVnd(tour.price)}
             </p>
           </div>
-
           <Link
             href={`/tours/${tour.id}`}
-            className="mt-3 inline-flex items-center justify-center rounded-xl bg-[#2b71c8] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1f5aaa] sm:mt-0"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#128564] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0e6f53]"
           >
             Xem chi tiết
           </Link>

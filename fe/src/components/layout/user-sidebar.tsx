@@ -1,7 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Heart, KeyRound, Ticket, Trash2, User } from "lucide-react";
 
 interface UserSidebarProps {
   user: {
@@ -13,62 +15,66 @@ interface UserSidebarProps {
 
 export function UserSidebar({ user }: UserSidebarProps) {
   const pathname = usePathname();
-
   const isActive = (path: string) => pathname === path;
 
+  const navLinkClass = (path: string, danger = false) =>
+    `flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+      isActive(path)
+        ? danger
+          ? "bg-[#fff2f0] text-[#b9321e]"
+          : "bg-[#edf6f1] text-[#128564]"
+        : danger
+          ? "text-[#b9321e] hover:bg-[#fff2f0]"
+          : "text-[#3d5a52] hover:bg-[#f5faf7] hover:text-[#0b2820]"
+    }`;
+
   return (
-    <aside className="space-y-6">
-      <div className="flex items-center gap-4 rounded-3xl border border-[#cbeadf] bg-white p-5 shadow-[0_8px_16px_rgba(12,85,62,0.03)] lg:p-6">
-        <div className="flex h-12 w-12 overflow-hidden flex-shrink-0 items-center justify-center rounded-full bg-[#0a7d59] text-2xl font-bold text-white shadow-inner">
+    <aside className="space-y-4">
+      <div className="flex items-center gap-3.5 rounded-2xl border border-[#d6e6df] bg-white p-4">
+        <div className="flex h-12 w-12 shrink-0 overflow-hidden items-center justify-center rounded-full bg-[#128564] text-lg font-bold text-white">
           {user.image ? (
-            <img src={user.image} alt={user.name || "Avatar"} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+            <Image
+              src={user.image}
+              alt={user.name || "Ảnh đại diện"}
+              width={48}
+              height={48}
+              className="h-full w-full object-cover"
+            />
           ) : (
-            user.name?.charAt(0)?.toUpperCase()
+            (user.name?.charAt(0) || "U").toUpperCase()
           )}
         </div>
-        <div className="overflow-hidden">
-          <h3 className="truncate font-semibold text-[#083b2d]">{user.name}</h3>
-          <p className="truncate text-sm text-[#355a4d]">{user.email}</p>
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-bold text-[#0b2820]">{user.name}</h2>
+          <p className="truncate text-xs text-[#3d5a52]">{user.email}</p>
         </div>
       </div>
 
-      <nav className="flex flex-col gap-1 rounded-3xl border border-[#cbeadf] bg-white p-3 shadow-[0_8px_16px_rgba(12,85,62,0.03)]">
-        <div className="px-3 pb-2 pt-3 text-sm font-bold uppercase tracking-widest text-[#0a7d59]">
-          Tài khoản
-        </div>
-        <Link 
-          href="/profile" 
-          className={`rounded-2xl px-4 py-3 text-base transition ${isActive("/profile") ? "bg-[#e4fff4] text-[#0a7d59] font-bold" : "font-medium text-[#26584a] hover:bg-[#f2fdf8] hover:text-[#0a7d59]"}`}
-        >
+      <nav aria-label="Menu tài khoản" className="space-y-1 rounded-2xl border border-[#d6e6df] bg-white p-3">
+        <p className="px-3 pb-1.5 pt-1 text-xs font-bold text-[#3d5a52]">Tài khoản</p>
+        <Link href="/profile" className={navLinkClass("/profile")}>
+          <User className="h-4 w-4" aria-hidden="true" />
           Thông tin cá nhân
         </Link>
-        <Link 
-          href="/profile/password" 
-          className={`rounded-2xl px-4 py-3 text-base transition ${isActive("/profile/password") ? "bg-[#e4fff4] text-[#0a7d59] font-bold" : "font-medium text-[#26584a] hover:bg-[#f2fdf8] hover:text-[#0a7d59]"}`}
-        >
+        <Link href="/profile/password" className={navLinkClass("/profile/password")}>
+          <KeyRound className="h-4 w-4" aria-hidden="true" />
           Đổi mật khẩu
         </Link>
-        <Link 
-          href="/profile/delete" 
-          className={`rounded-2xl px-4 py-3 text-base transition ${isActive("/profile/delete") ? "bg-[#fff5f5] text-[#d14f4f] font-bold" : "font-medium text-[#d14f4f] hover:bg-[#fff5f5]"}`}
-        >
-          Yêu cầu xóa tài khoản
+        <Link href="/profile/delete" className={navLinkClass("/profile/delete", true)}>
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          Xóa tài khoản
         </Link>
 
-        <div className="mt-2 border-t border-[#eafbf3] px-3 pb-2 pt-4 text-sm font-bold uppercase tracking-widest text-[#0a7d59]">
-          Giao dịch & Tương tác
-        </div>
-        <Link 
-          href="/bookings" 
-          className={`rounded-2xl px-4 py-3 text-base transition ${isActive("/bookings") ? "bg-[#e4fff4] text-[#0a7d59] font-bold" : "font-medium text-[#26584a] hover:bg-[#f2fdf8] hover:text-[#0a7d59]"}`}
-        >
+        <p className="mt-2 border-t border-[#edf6f1] px-3 pb-1.5 pt-3 text-xs font-bold text-[#3d5a52]">
+          Chuyến đi
+        </p>
+        <Link href="/bookings" className={navLinkClass("/bookings")}>
+          <Ticket className="h-4 w-4" aria-hidden="true" />
           Đơn đặt chỗ
         </Link>
-        <Link 
-          href="/wishlists" 
-          className={`rounded-2xl px-4 py-3 text-base transition ${isActive("/wishlists") ? "bg-[#e4fff4] text-[#0a7d59] font-bold" : "font-medium text-[#26584a] hover:bg-[#f2fdf8] hover:text-[#0a7d59]"}`}
-        >
-          Yêu thích đã lưu
+        <Link href="/wishlists" className={navLinkClass("/wishlists")}>
+          <Heart className="h-4 w-4" aria-hidden="true" />
+          Tour yêu thích
         </Link>
       </nav>
     </aside>

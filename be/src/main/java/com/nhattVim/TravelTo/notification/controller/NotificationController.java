@@ -42,4 +42,10 @@ public class NotificationController {
         notificationService.markAsRead(authentication.getName(), id);
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/read-all")
+    public ResponseEntity<Void> markAllAsRead(Authentication authentication) {
+        notificationService.markAllAsRead(authentication.getName());
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -15,59 +15,51 @@ export function RelatedTours({ tours }: RelatedToursProps) {
   if (!tours || tours.length === 0) return null;
 
   const scroll = (direction: "left" | "right") => {
-    if (scrollRef.current) {
-      const scrollAmount = direction === "left" ? -400 : 400;
-      scrollRef.current.scrollBy({ left: scrollAmount, behavior: "smooth" });
-    }
+    scrollRef.current?.scrollBy({
+      left: direction === "left" ? -380 : 380,
+      behavior: "smooth",
+    });
   };
 
   return (
-    <section className="space-y-6 rounded-3xl border border-[#cdece0] bg-white p-6 md:p-8">
-      <div className="flex items-end justify-between mb-2">
+    <section className="deferred-section space-y-5 rounded-2xl border border-[#d6e6df] bg-white p-6 md:p-8">
+      <div className="flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-bold text-[#083b2d]">Có thể bạn cũng thích</h2>
-          <p className="text-gray-500 mt-2 text-base">Các tour có mức giá tương đương</p>
+          <h2 className="text-2xl font-bold text-[#0b2820]">Có thể bạn cũng thích</h2>
+          <p className="mt-1 text-sm text-[#3d5a52]">Các hành trình trong tầm giá tương đương</p>
         </div>
-        
-        {tours.length > 3 && (
-          <div className="hidden md:flex items-center gap-2">
+
+        {tours.length > 2 && (
+          <div className="hidden items-center gap-2 md:flex">
             <button
+              type="button"
               onClick={() => scroll("left")}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#cdece0] bg-white text-[#0a7d59] shadow-sm transition hover:bg-[#e4fff4] hover:text-[#085a41]"
-              aria-label="Scroll left"
+              aria-label="Cuộn danh sách tour sang trái"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#d6e6df] bg-white text-[#0b2820] transition hover:bg-[#edf6f1]"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={() => scroll("right")}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#cdece0] bg-white text-[#0a7d59] shadow-sm transition hover:bg-[#e4fff4] hover:text-[#085a41]"
-              aria-label="Scroll right"
+              aria-label="Cuộn danh sách tour sang phải"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#d6e6df] bg-white text-[#0b2820] transition hover:bg-[#edf6f1]"
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         )}
       </div>
 
-      <div className="relative">
-        <div 
-          ref={scrollRef}
-          className="flex gap-6 overflow-x-auto pb-4 snap-x snap-mandatory"
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-        >
-          {tours.map((tour) => (
-            <div key={tour.id} className="min-w-[280px] sm:min-w-[320px] lg:min-w-[340px] flex-1 flex-shrink-0 snap-start">
-              <TourCard tour={tour} />
-            </div>
-          ))}
-        </div>
-        
-        {/* Hide webkit scrollbar using inline styles hack */}
-        <style dangerouslySetInnerHTML={{__html: `
-          .overflow-x-auto::-webkit-scrollbar {
-            display: none;
-          }
-        `}} />
+      <div
+        ref={scrollRef}
+        className="no-scrollbar flex gap-5 overflow-x-auto pb-2 snap-x snap-mandatory"
+      >
+        {tours.map((tour) => (
+          <div key={tour.id} className="min-w-[270px] sm:min-w-[310px] flex-1 shrink-0 snap-start">
+            <TourCard tour={tour} />
+          </div>
+        ))}
       </div>
     </section>
   );

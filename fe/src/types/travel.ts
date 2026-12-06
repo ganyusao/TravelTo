@@ -1,6 +1,8 @@
 export type UserRole = "USER" | "ADMIN";
 export type TourStatus = "DRAFT" | "PUBLISHED";
-export type BookingStatus = "PENDING" | "CONFIRMED" | "CANCELLED";
+export type BookingStatus = "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
+export type DiscountType = "PERCENT" | "FIXED";
+export type PaymentMethod = "VNPAY" | "BANK_TRANSFER" | "CASH_AT_OFFICE";
 
 export interface TourDeparture {
   id: number;
@@ -35,6 +37,9 @@ export interface TourItem {
   destinationLocation: string;
   slotsAvailable: number;
   nextDepartures?: string[];
+  transport?: string | null;
+  averageRating?: number | null;
+  reviewCount?: number;
 }
 
 export interface TourDetail {
@@ -55,6 +60,11 @@ export interface TourDetail {
   createdAt: string;
   departures: TourDeparture[];
   additionalInfo: TourAdditionalInfo;
+  itinerary?: string | null;
+  includedServices?: string | null;
+  excludedServices?: string | null;
+  averageRating?: number | null;
+  reviewCount?: number;
 }
 
 export interface TourFilterOptions {
@@ -76,13 +86,28 @@ export interface Booking {
   departureId: number | null;
   tourTitle: string;
   provinceName: string;
+  departureLocation?: string;
+  destinationLocation?: string;
+  tourDays?: number;
+  tourNights?: number;
   travelDate: string;
   guests: number;
+  adultGuests?: number;
+  childGuests?: number;
+  toddlerGuests?: number;
+  infantGuests?: number;
   totalPrice: number;
+  discountAmount?: number;
+  voucherCode?: string | null;
+  paymentMethod?: PaymentMethod | string;
+  cancelReason?: string | null;
   status: BookingStatus;
   createdAt: string;
   customerEmail: string;
   customerName: string;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  contactNotes?: string | null;
 }
 
 export interface AdminTourListItem {
@@ -122,6 +147,9 @@ export interface AdminTourDetail {
   updatedAt: string;
   departures: TourDeparture[];
   additionalInfo: TourAdditionalInfo;
+  itinerary?: string | null;
+  includedServices?: string | null;
+  excludedServices?: string | null;
 }
 
 export interface AdminTourUpsertPayload {
@@ -144,6 +172,9 @@ export interface AdminTourUpsertPayload {
   transport: string;
   promotion: string;
   notes: string;
+  itinerary?: string;
+  includedServices?: string;
+  excludedServices?: string;
   status: TourStatus;
 }
 
@@ -200,12 +231,9 @@ export interface UserDto {
   avatarUrl: string | null;
   provider: string;
   role: UserRole;
+  locked: boolean;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface UserStatusUpdateRequest {
-  role: UserRole;
 }
 
 export interface WishlistDto {
@@ -220,10 +248,13 @@ export interface ReviewUserDto {
   id: number;
   fullName: string;
   avatarUrl: string | null;
+  role?: string;
 }
 
 export interface ReviewResponse {
   id: number;
+  tourId?: number;
+  tourTitle?: string;
   rating: number | null;
   comment: string;
   createdAt: string;
@@ -237,14 +268,60 @@ export interface ReviewRequest {
   parentId?: number;
 }
 
+export interface VoucherDto {
+  id: number;
+  code: string;
+  description: string;
+  discountType: DiscountType;
+  discountValue: number;
+  minOrderValue: number;
+  maxDiscount: number | null;
+  usageLimit: number;
+  usedCount: number;
+  expiresAt: string;
+  active: boolean;
+}
+
+export interface VoucherUpsertPayload {
+  code: string;
+  description: string;
+  discountType: DiscountType;
+  discountValue: number;
+  minOrderValue: number;
+  maxDiscount: number | null;
+  usageLimit: number;
+  expiresAt: string;
+  active: boolean;
+}
+
+export interface VoucherValidationResponse {
+  valid: boolean;
+  code: string;
+  message: string;
+  discountAmount: number;
+  finalPrice: number;
+}
+
+export interface TopTourDto {
+  tourId: number;
+  tourTitle: string;
+  provinceName: string;
+  bookingCount: number;
+  revenue: number;
+}
+
 export interface DashboardStatsDto {
   totalRevenue: number;
   totalBookings: number;
   pendingBookings: number;
+  confirmedBookings: number;
   completedBookings: number;
+  cancelledBookings: number;
   totalUsers: number;
   totalTours: number;
   monthlyRevenue: MonthlyRevenueDto[];
+  topTours?: TopTourDto[];
+  recentBookings?: Booking[];
 }
 
 export interface MonthlyRevenueDto {

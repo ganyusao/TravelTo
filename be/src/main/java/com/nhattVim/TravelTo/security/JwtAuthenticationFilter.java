@@ -48,7 +48,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     String email = jwtService.extractEmail(token);
-    userRepository.findByEmailIgnoreCase(email).ifPresent(user -> setAuthContext(user, request));
+    userRepository.findByEmailIgnoreCase(email)
+        .filter(user -> !user.isLocked())
+        .ifPresent(user -> setAuthContext(user, request));
     filterChain.doFilter(request, response);
   }
 

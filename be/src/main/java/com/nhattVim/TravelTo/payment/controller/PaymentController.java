@@ -17,6 +17,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -53,6 +54,26 @@ public class PaymentController {
     String ipAddress = getClientIp(httpRequest);
     String paymentUrl = paymentService.createPaymentUrl(booking, ipAddress);
 
+    return ResponseEntity.ok(new PaymentUrlResponse(paymentUrl));
+  }
+
+  @PostMapping("/vnpay/repay/{bookingId}")
+  public ResponseEntity<PaymentUrlResponse> repayOrder(
+      @PathVariable Long bookingId,
+      Principal principal,
+      HttpServletRequest httpRequest) {
+    Booking booking = bookingRepository.findById(bookingId)
+        .orElseThrow(() -> new BadRequestException("Không tìm thấy đơn đặt chỗ"));
+
+    if (!booking.getUser().getEmail().equalsIgnoreCase(principal.getName())) {
+      throw new BadRequestException("Bạn không có quyền thanh toán đơn này");
+    }
+    if (booking.getStatus() != BookingStatus.PENDING) {
+      throw new BadRequestException("Chỉ có thể thanh toán lại đơn đang ở trạng thái chờ thanh toán");
+    }
+
+    String ipAddress = getClientIp(httpRequest);
+    String paymentUrl = paymentService.createPaymentUrl(booking, ipAddress);
     return ResponseEntity.ok(new PaymentUrlResponse(paymentUrl));
   }
 

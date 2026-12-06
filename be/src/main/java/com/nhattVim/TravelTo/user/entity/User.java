@@ -66,4 +66,8 @@ public class User extends BaseAuditEntity {
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private UserRole role;
+
+  @Builder.Default
+  @Column(nullable = false, columnDefinition = "boolean default false")
+  private boolean locked = false;
 }

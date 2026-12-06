@@ -1,5 +1,6 @@
 package com.nhattVim.TravelTo.booking.controller;
 
+import com.nhattVim.TravelTo.booking.dto.BookingCancelRequest;
 import com.nhattVim.TravelTo.booking.dto.BookingCreateRequest;
 import com.nhattVim.TravelTo.booking.dto.BookingResponse;
 import com.nhattVim.TravelTo.booking.dto.BookingStatusUpdateRequest;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -36,9 +38,25 @@ public class BookingController {
     return bookingService.getMyBookings(principal.getName());
   }
 
+  @GetMapping("/bookings/{id}")
+  BookingResponse getBookingDetail(@PathVariable Long id, Principal principal) {
+    return bookingService.getBookingDetail(id, principal.getName());
+  }
+
+  @PostMapping("/bookings/{id}/cancel")
+  BookingResponse cancelMyBooking(
+      @PathVariable Long id,
+      @RequestBody(required = false) BookingCancelRequest request,
+      Principal principal) {
+    String reason = request != null ? request.reason() : null;
+    return bookingService.cancelMyBooking(id, principal.getName(), reason);
+  }
+
   @GetMapping("/admin/bookings")
-  List<BookingResponse> getAllBookings() {
-    return bookingService.getAllBookings();
+  List<BookingResponse> getAllBookings(
+      @RequestParam(required = false) String status,
+      @RequestParam(required = false) String q) {
+    return bookingService.getAllBookings(status, q);
   }
 
   @PatchMapping("/admin/bookings/{id}/status")

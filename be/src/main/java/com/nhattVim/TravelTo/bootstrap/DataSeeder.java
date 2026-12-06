@@ -1,8 +1,10 @@
 package com.nhattVim.TravelTo.bootstrap;
 
+import com.nhattVim.TravelTo.tour.entity.Review;
 import com.nhattVim.TravelTo.tour.entity.TourDeparture;
 import com.nhattVim.TravelTo.tour.entity.Tour;
 import com.nhattVim.TravelTo.tour.entity.TourStatus;
+import com.nhattVim.TravelTo.tour.repository.ReviewRepository;
 import com.nhattVim.TravelTo.tour.repository.TourDepartureRepository;
 import com.nhattVim.TravelTo.tour.repository.TourRepository;
 import com.nhattVim.TravelTo.booking.entity.Booking;
@@ -14,6 +16,9 @@ import com.nhattVim.TravelTo.user.entity.UserRole;
 import com.nhattVim.TravelTo.user.entity.Wishlist;
 import com.nhattVim.TravelTo.user.repository.UserRepository;
 import com.nhattVim.TravelTo.user.repository.WishlistRepository;
+import com.nhattVim.TravelTo.voucher.entity.DiscountType;
+import com.nhattVim.TravelTo.voucher.entity.Voucher;
+import com.nhattVim.TravelTo.voucher.repository.VoucherRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -24,6 +29,8 @@ import java.util.stream.Collectors;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Configuration
 public class DataSeeder {
@@ -34,14 +41,100 @@ public class DataSeeder {
       TourDepartureRepository tourDepartureRepository,
       UserRepository userRepository,
       BookingRepository bookingRepository,
-      WishlistRepository wishlistRepository) {
+      WishlistRepository wishlistRepository,
+      VoucherRepository voucherRepository,
+      ReviewRepository reviewRepository,
+      JdbcTemplate jdbcTemplate,
+      PasswordEncoder passwordEncoder) {
     return args -> {
+      // Hibernate 7 on H2 creates narrow ENUM columns for @Enumerated(STRING); widen them so newly added enum values (e.g. LOCAL, COMPLETED) work on existing DB files
+      try {
+        jdbcTemplate.execute("ALTER TABLE users ALTER COLUMN provider VARCHAR(30) NOT NULL");
+      } catch (Exception ignored) {
+      }
+      try {
+        jdbcTemplate.execute("ALTER TABLE bookings ALTER COLUMN status VARCHAR(30) NOT NULL");
+      } catch (Exception ignored) {
+      }
+
       if (userRepository.count() == 0) {
         userRepository.saveAll(defaultUsers());
       }
 
+      // Ensure realistic demo reviewers exist for seeded comments
+      ensureDemoUser(userRepository, passwordEncoder, "minhanh.travel@gmail.com", "Lê Minh Anh", "0934567890", "Quận 3, TP.HCM");
+      ensureDemoUser(userRepository, passwordEncoder, "quanghuy.vn@gmail.com", "Phạm Quang Huy", "0945678901", "Cầu Giấy, Hà Nội");
+      ensureDemoUser(userRepository, passwordEncoder, "thao.nguyen@gmail.com", "Nguyễn Phương Thảo", "0967890123", "Hải Châu, Đà Nẵng");
+
+      // Ensure seeded demo accounts can log in with email + password locally
+      userRepository.findAll().forEach(u -> {
+        if ((u.getEmail().equalsIgnoreCase("admin@travelto.com")
+            || u.getEmail().equalsIgnoreCase("customer1@gmail.com"))
+            && (u.getPasswordHash() == null || u.getPasswordHash().isBlank())) {
+          u.setPasswordHash(passwordEncoder.encode("123456"));
+          userRepository.save(u);
+        }
+      });
+
       if (tourRepository.count() == 0) {
         tourRepository.saveAll(defaultTours());
+      }
+
+      // Backfill itinerary and included/excluded services for tours missing them
+      List<Tour> allTours = tourRepository.findAll();
+      boolean toursUpdated = false;
+      for (Tour t : allTours) {
+        if (t.getItinerary() == null || t.getItinerary().isBlank()) {
+          t.setItinerary(buildDefaultItinerary(t));
+          toursUpdated = true;
+        }
+        if (t.getIncludedServices() == null || t.getIncludedServices().isBlank()) {
+          t.setIncludedServices("Xe du lịch đời mới đưa đón theo chương trình\nKhách sạn tiêu chuẩn 3-4 sao (2 khách/phòng)\nCác bữa ăn chính và buffet sáng theo lịch trình\nVé tham quan các điểm trong chương trình\nHướng dẫn viên nhiệt tình, am hiểu địa phương\nBảo hiểm du lịch trọn gói tối đa 100.000.000đ/vụ");
+          toursUpdated = true;
+        }
+        if (t.getExcludedServices() == null || t.getExcludedServices().isBlank()) {
+          t.setExcludedServices("Chi phí cá nhân, giặt ủi, đồ uống ngoài thực đơn\nPhụ thu phòng đơn (nếu đi 1 mình)\nThuế VAT 8% (nếu xuất hóa đơn công ty)\nTiền tip tự nguyện cho hướng dẫn viên và tài xế");
+          toursUpdated = true;
+        }
+      }
+      if (toursUpdated) {
+        tourRepository.saveAll(allTours);
+      }
+
+      if (voucherRepository.count() == 0) {
+        voucherRepository.saveAll(List.of(
+            Voucher.builder()
+                .code("WELCOME10")
+                .description("Giảm 10% tối đa 500.000đ cho khách hàng đặt tour lần đầu")
+                .discountType(DiscountType.PERCENT)
+                .discountValue(BigDecimal.valueOf(10))
+                .minOrderValue(BigDecimal.valueOf(2000000))
+                .maxDiscount(BigDecimal.valueOf(500000))
+                .usageLimit(200)
+                .expiresAt(LocalDate.now().plusMonths(6))
+                .active(true)
+                .build(),
+            Voucher.builder()
+                .code("VIETNAM500K")
+                .description("Giảm ngay 500.000đ cho đơn đặt tour từ 5.000.000đ")
+                .discountType(DiscountType.FIXED)
+                .discountValue(BigDecimal.valueOf(500000))
+                .minOrderValue(BigDecimal.valueOf(5000000))
+                .usageLimit(100)
+                .expiresAt(LocalDate.now().plusMonths(4))
+                .active(true)
+                .build(),
+            Voucher.builder()
+                .code("GROUP15")
+                .description("Ưu đãi nhóm bạn giảm 15% tối đa 1.200.000đ cho đơn từ 10 triệu")
+                .discountType(DiscountType.PERCENT)
+                .discountValue(BigDecimal.valueOf(15))
+                .minOrderValue(BigDecimal.valueOf(10000000))
+                .maxDiscount(BigDecimal.valueOf(1200000))
+                .usageLimit(80)
+                .expiresAt(LocalDate.now().plusMonths(3))
+                .active(true)
+                .build()));
       }
 
       boolean generatedNewDepartures = false;
@@ -84,7 +177,123 @@ public class DataSeeder {
         }
         wishlistRepository.saveAll(wishlists);
       }
+
+      seedTourReviews(tourRepository, userRepository, reviewRepository);
     };
+  }
+
+  private void ensureDemoUser(
+      UserRepository userRepository,
+      PasswordEncoder passwordEncoder,
+      String email,
+      String fullName,
+      String phone,
+      String address) {
+    if (userRepository.findByEmailIgnoreCase(email).isEmpty()) {
+      userRepository.save(User.builder()
+          .email(email)
+          .fullName(fullName)
+          .phone(phone)
+          .address(address)
+          .provider(AuthProvider.LOCAL)
+          .providerUserId("local_" + email.toLowerCase())
+          .passwordHash(passwordEncoder.encode("123456"))
+          .role(UserRole.USER)
+          .build());
+    }
+  }
+
+  private void seedTourReviews(
+      TourRepository tourRepository,
+      UserRepository userRepository,
+      ReviewRepository reviewRepository) {
+    List<User> allUsers = userRepository.findAll();
+    List<User> reviewers = allUsers.stream()
+        .filter(u -> u.getRole() == UserRole.USER)
+        .toList();
+    if (reviewers.isEmpty()) {
+      reviewers = allUsers;
+    }
+    if (reviewers.isEmpty()) {
+      return;
+    }
+    User admin = allUsers.stream()
+        .filter(u -> u.getRole() == UserRole.ADMIN)
+        .findFirst()
+        .orElse(reviewers.getFirst());
+
+    record SeedComment(int rating, String comment, String adminReply) {}
+
+    Map<String, List<SeedComment>> commentsByProvince = Map.of(
+        "ha_noi", List.of(
+            new SeedComment(5, "Lịch trình phố cổ và Hồ Gươm rất hợp lý, không bị chạy show. Cà phê trứng và bún chả anh hướng dẫn viên dẫn đi ăn cực ngon!", "Cảm ơn bạn đã chia sẻ trải nghiệm tuyệt vời tại Hà Nội! TravelTo rất vui khi bạn hài lòng với lịch trình ẩm thực phố cổ."),
+            new SeedComment(5, "Nhóm mình 4 người đi lần đầu ra Hà Nội, xe đưa đón đúng giờ, khách sạn ngay trung tâm đi bộ ra Hồ Gươm chỉ 5 phút.", null),
+            new SeedComment(4, "Tour tổ chức chuyên nghiệp, đồ ăn ngon. Nếu có thêm chút thời gian tự do buổi chiều ngày 2 ở phố cổ thì trọn vẹn 10/10.", "Cảm ơn góp ý chân thành của bạn, đội ngũ điều hành đã ghi nhận để tối ưu thời gian tự do cho các đợt khởi hành tới!"),
+            new SeedComment(5, "Hướng dẫn viên am hiểu lịch sử Nhà hát Lớn và 36 phố phường, chụp ảnh cho đoàn rất có tâm.", null)),
+        "quang_ninh", List.of(
+            new SeedComment(5, "Du thuyền sạch đẹp hơn mong đợi, phòng có ban công nhìn thẳng ra vịnh. Hoàng hôn trên boong tàu và tiệc tối cực kỳ đáng tiền!", "TravelTo cảm ơn bạn nhiều ạ! Rất mong được đồng hành cùng gia đình bạn trong các chuyến nghỉ dưỡng sắp tới."),
+            new SeedComment(5, "Chèo kayak ở Hang Sửng Sốt và leo đỉnh đảo Titop ngắm toàn cảnh vịnh siêu đẹp. Buffet hải sản trên tàu rất tươi.", null),
+            new SeedComment(4, "Dịch vụ chu đáo, xe limousine đón từ Hà Nội êm ái. Cuối tuần hơi đông ở bến tàu nhưng HDV xử lý check-in khá nhanh.", null)),
+        "da_nang", List.of(
+            new SeedComment(5, "Team mình đi 6 người ai cũng mê! Bà Nà Hills săn mây buổi sáng đẹp xuất sắc, tối về Hội An thả đèn hoa đăng rất chill.", "Cảm ơn nhóm bạn đã tin tưởng chọn TravelTo cho chuyến đi Đà Nẵng – Hội An nhé!"),
+            new SeedComment(5, "Biển Mỹ Khê trong xanh, ăn hải sản tươi rói mà giá tour đã bao gồm gần hết nên không lo phát sinh chi phí ẩn.", null),
+            new SeedComment(4, "Lịch trình 4N3Đ năng động, phù hợp nhóm bạn trẻ. Cuối tuần xem Cầu Rồng phun lửa cực đã mắt.", null)),
+        "khanh_hoa", List.of(
+            new SeedComment(5, "Lặn ngắm san hô ở Hòn Mun nước trong veo, cano chạy êm và đội ngũ hỗ trợ áo phao rất kỹ cho người chưa biết bơi.", "Cảm ơn bạn đã đánh giá 5 sao! An toàn và trải nghiệm của khách luôn là ưu tiên hàng đầu của TravelTo."),
+            new SeedComment(5, "Bún chả cá và tiệc hải sản nướng trên đảo siêu ngon. Được tặng thêm video flycam làm kỷ niệm cả nhóm thích mê.", null),
+            new SeedComment(4, "Khách sạn gần biển, đi bộ vài bước là ra bãi tắm. Lịch đi VinWonders khá rộng nên mọi người nhớ mang giày thể thao nhé.", null)),
+        "lam_dong", List.of(
+            new SeedComment(5, "Săn mây Đồi chè Cầu Đất lúc 5h30 sáng đúng kiểu cổ tích! Tối ăn lẩu gà lá é nóng hổi với BBQ lửa trại cực ấm cúng.", "Cảm ơn bạn đã chọn tour Đà Lạt cùng TravelTo! Chúc bạn có thêm thật nhiều kỷ niệm đẹp."),
+            new SeedComment(5, "Xe giường nằm đi đêm êm, lên tới Đà Lạt được dẫn đi ăn bánh căn nóng rồi check-in quán cà phê view rừng thông siêu đỉnh.", null),
+            new SeedComment(4, "Tour chill đúng nghĩa, không bị ép mua sắm. Nhớ mang áo khoác dày vì tối Đà Lạt xuống khoảng 14-15 độ.", null)),
+        "ho_chi_minh", List.of(
+            new SeedComment(5, "Mình tranh thủ công tác đặt tour 2N1Đ mà khám phá được đủ Nhà thờ Đức Bà, Bưu điện Thành phố và trải nghiệm Water Bus ngắm hoàng hôn sông Sài Gòn.", "Cảm ơn bạn đã đồng hành cùng TravelTo trong chuyến khám phá Sài Gòn!"),
+            new SeedComment(4, "Food tour cơm tấm, bánh mì và cà phê specialty rất chất lượng. HDV trẻ trung, giới thiệu nhiều góc check-in đẹp.", null),
+            new SeedComment(5, "Đặt chỗ nhanh gọn, nhận vé điện tử ngay trên web, rất tiện cho khách cần đi ngắn ngày cuối tuần.", null)),
+        "kien_giang", List.of(
+            new SeedComment(5, "Resort sát biển quá xịn, cano 4 đảo đi Hòn Móng Tay nước xanh như ngọc. Show hoàng hôn ở Sunset Town đẹp nghẹt thở!", "TravelTo rất vui khi gia đình bạn có kỳ nghỉ Phú Quốc thật trọn vẹn. Hẹn gặp lại bạn ở hành trình tiếp theo!"),
+            new SeedComment(5, "Bún quậy Kiến Xây và hải sản chợ đêm ngon khó quên. Gói chụp ảnh hoàng hôn tặng kèm có anh photographer chụp siêu có tâm.", null),
+            new SeedComment(4, "Gia đình có trẻ nhỏ và người lớn tuổi đi vẫn rất thoải mái vì lịch trình nghỉ dưỡng nhẹ nhàng, không bị mệt.", null)),
+        "ninh_binh", List.of(
+            new SeedComment(5, "Ngồi thuyền Tràng An qua các hang động mát rượi, chiều đạp xe quanh đồng lúa Tam Cốc yên bình lắm luôn. Cơm cháy dê núi rất đậm đà!", "Cảm ơn bạn đã yêu thích hành trình di sản Ninh Bình của TravelTo!"),
+            new SeedComment(5, "Chuyến đi cuối tuần 2N1Đ từ Hà Nội quá hợp lý. Leo đỉnh Hang Múa hơi mỏi chân chút nhưng lên tới nơi nhìn xuống Tam Cốc xứng đáng từng bước!", null),
+            new SeedComment(4, "HDV kể chuyện lịch sử Cố đô Hoa Lư và chùa Bái Đính rất cuốn. Xe đưa đón đúng giờ, không phát sinh phụ phí.", null)));
+
+    List<Tour> tours = tourRepository.findAll();
+    int offset = 0;
+    for (Tour tour : tours) {
+      if (reviewRepository.existsByTourId(tour.getId())) {
+        continue;
+      }
+      List<SeedComment> templates = commentsByProvince.getOrDefault(
+          tour.getProvinceCode(),
+          List.of(
+              new SeedComment(5, "Lịch trình " + tour.getTitle() + " rất chỉn chu, hướng dẫn viên nhiệt tình và đồ ăn địa phương ngon miệng.", "Cảm ơn bạn đã tin tưởng và đánh giá cho chuyến đi cùng TravelTo!"),
+              new SeedComment(5, "Đặt tour trực tuyến nhanh gọn, giá minh bạch không phát sinh chi phí ẩn. Rất đáng trải nghiệm!", null),
+              new SeedComment(4, "Khách sạn sạch sẽ, xe đưa đón đúng giờ. Gia đình mình đã có kỳ nghỉ cuối tuần thật vui vẻ.", null)));
+
+      for (int i = 0; i < templates.size(); i++) {
+        SeedComment tpl = templates.get(i);
+        User author = reviewers.get((offset + i) % reviewers.size());
+        Review saved = reviewRepository.save(Review.builder()
+            .tour(tour)
+            .user(author)
+            .rating(tpl.rating())
+            .comment(tpl.comment())
+            .build());
+
+        if (tpl.adminReply() != null) {
+          reviewRepository.save(Review.builder()
+              .tour(tour)
+              .user(admin)
+              .rating(null)
+              .comment(tpl.adminReply())
+              .parentReview(saved)
+              .build());
+        }
+      }
+      offset++;
+    }
   }
 
   private List<User> defaultUsers() {
@@ -434,5 +643,28 @@ public class DataSeeder {
       tour.setSlotsAvailable(availableByTour.getOrDefault(tour.getId(), 0));
     }
     tourRepository.saveAll(tours);
+  }
+
+  private String buildDefaultItinerary(Tour tour) {
+    StringBuilder sb = new StringBuilder();
+    String attractions = tour.getAttractions() != null ? tour.getAttractions() : tour.getDestinationLocation();
+    String cuisine = tour.getCuisine() != null ? tour.getCuisine() : "ẩm thực đặc sản địa phương";
+    for (int d = 1; d <= Math.max(1, tour.getDays()); d++) {
+      if (d > 1) sb.append("\n");
+      if (d == 1) {
+        sb.append("Ngày 1: Khởi hành từ ").append(tour.getDepartureLocation())
+            .append(" đến ").append(tour.getDestinationLocation())
+            .append(" | Đón khách, nhận phòng khách sạn, thưởng thức ").append(cuisine)
+            .append(" và tự do dạo phố buổi tối.");
+      } else if (d == tour.getDays()) {
+        sb.append("Ngày ").append(d).append(": Mua sắm đặc sản & Trở về ").append(tour.getDepartureLocation())
+            .append(" | Dùng bữa sáng, tham quan nhẹ, trả phòng và di chuyển về điểm hẹn ban đầu. Kết thúc hành trình.");
+      } else {
+        sb.append("Ngày ").append(d).append(": Khám phá trọng điểm ").append(tour.getProvinceName())
+            .append(" | Tham quan ").append(attractions)
+            .append(", trải nghiệm văn hóa bản địa và check-in các điểm nổi bật trong chương trình.");
+      }
+    }
+    return sb.toString();
   }
 }

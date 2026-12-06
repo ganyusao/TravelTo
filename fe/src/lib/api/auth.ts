@@ -17,6 +17,19 @@ export function loginWithEmailPassword(email: string, password: string): Promise
   });
 }
 
+export function registerWithEmailPassword(payload: {
+  fullName: string;
+  email: string;
+  password: string;
+  phone?: string;
+}): Promise<BackendAuthResponse> {
+  return apiFetch<BackendAuthResponse>("/api/v1/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+}
+
 export function createPassword(token: string, password: string): Promise<void> {
   return apiFetch<void>("/api/v1/auth/password", {
     method: "POST",

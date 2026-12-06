@@ -2,34 +2,56 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  BarChart3,
+  Compass,
+  MessageSquareText,
+  Ticket,
+  TicketPercent,
+  Users,
+} from "lucide-react";
 
 const adminLinks = [
-  { href: "/admin", label: "Tổng quan", description: "Dashboard & thống kê" },
-  { href: "/admin/users", label: "Quản lí user", description: "Phân quyền và thông tin" },
-  { href: "/admin/tours", label: "Quản lí tour", description: "Danh sách và trạng thái" },
-  { href: "/admin/bookings", label: "Quản lí booking", description: "Xác nhận và hủy đơn" },
+  { href: "/admin", label: "Tổng quan", description: "Doanh thu & KPI", icon: BarChart3 },
+  { href: "/admin/tours", label: "Quản lý tour", description: "Tour, lịch trình & đợt đi", icon: Compass },
+  { href: "/admin/bookings", label: "Quản lý booking", description: "Duyệt, hoàn thành & xuất CSV", icon: Ticket },
+  { href: "/admin/users", label: "Người dùng", description: "Phân quyền & khóa tài khoản", icon: Users },
+  { href: "/admin/vouchers", label: "Mã giảm giá", description: "Khuyến mãi & lượt dùng", icon: TicketPercent },
+  { href: "/admin/reviews", label: "Đánh giá", description: "Kiểm duyệt bình luận", icon: MessageSquareText },
 ];
 
 export function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="h-fit rounded-3xl border border-[#cdece0] bg-white p-4 shadow-[0_18px_36px_rgba(9,88,61,0.08)]">
-      <p className="px-3 pb-2 text-sm font-semibold uppercase tracking-[0.2em] text-[#0a7d59]">Admin Modules</p>
-      <nav className="space-y-2">
+    <aside className="h-fit rounded-2xl border border-[#d6e6df] bg-white p-3.5">
+      <p className="px-3 pb-2 text-xs font-bold text-[#3d5a52]">Phân hệ quản trị</p>
+      <nav aria-label="Điều hướng quản trị" className="space-y-1">
         {adminLinks.map((item) => {
-          const isActive = pathname === item.href;
+          const Icon = item.icon;
+          const isActive =
+            item.href === "/admin"
+              ? pathname === "/admin"
+              : pathname.startsWith(item.href);
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`block rounded-2xl border px-3 py-3 transition ${isActive
-                ? "border-[#8ed5be] bg-[#e8fff4] text-[#0d3d30]"
-                : "border-[#e0f2ea] bg-[#fafffd] text-[#2d5a4d] hover:border-[#a9e0ca] hover:bg-[#f0fff8]"
-                }`}
+              aria-current={isActive ? "page" : undefined}
+              className={`flex items-start gap-3 rounded-xl px-3 py-2.5 transition ${
+                isActive
+                  ? "bg-[#edf6f1] text-[#128564]"
+                  : "text-[#0b2820] hover:bg-[#f5faf7]"
+              }`}
             >
-              <p className="text-base font-semibold">{item.label}</p>
-              <p className="mt-1 text-sm opacity-80">{item.description}</p>
+              <Icon
+                className={`mt-0.5 h-4 w-4 shrink-0 ${isActive ? "text-[#128564]" : "text-[#3d5a52]"}`}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-bold leading-snug">{item.label}</p>
+                <p className="text-xs text-[#3d5a52]">{item.description}</p>
+              </div>
             </Link>
           );
         })}

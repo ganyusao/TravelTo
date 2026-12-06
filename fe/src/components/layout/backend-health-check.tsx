@@ -1,76 +1,86 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { AlertTriangle, RefreshCw, X } from "lucide-react";
 
-export function BackendHealthCheck({ children }: { children: React.ReactNode }) {
-  const [isHealthy, setIsHealthy] = useState<boolean | null>(null);
-  const router = useRouter();
+export function BackendHealthCheck() {
+  const [isOffline, setIsOffline] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    let mounted = true;
-    let interval: NodeJS.Timeout;
+    let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let controller: AbortController | null = null;
 
-    const checkHealth = async () => {
+    const checkOnce = async () => {
+      controller?.abort();
+      controller = new AbortController();
       try {
-        const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-        // Sử dụng endpoint actuator/health của Spring Boot
-        const res = await fetch(`${API_BASE_URL}/actuator/health`, {
-          cache: 'no-store',
-          headers: {
-            'Accept': 'application/json'
-          }
+        const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+        const res = await fetch(`${base}/actuator/health`, {
+          cache: "no-cache",
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
         });
-
-        if (res.ok && mounted) {
-          setIsHealthy(true);
-          // Nếu trước đó đang lỗi, ta có thể refresh lại trang để SSR chạy lại thành công
-          if (isHealthy === false) {
-            router.refresh();
-          }
-        } else if (mounted) {
-          setIsHealthy(false);
+        if (!active) return;
+        if (res.ok) {
+          setIsOffline(false);
+        } else {
+          setIsOffline(true);
+          retryTimer = globalThis.setTimeout(() => void checkOnce(), 5000);
         }
-      } catch (err) {
-        if (mounted) {
-          setIsHealthy(false);
-        }
+      } catch {
+        if (!active || controller.signal.aborted) return;
+        setIsOffline(true);
+        retryTimer = globalThis.setTimeout(() => void checkOnce(), 5000);
       }
     };
 
-    checkHealth();
-
-    // Polling mỗi 3 giây nếu backend chưa sẵn sàng
-    interval = setInterval(() => {
-      if (isHealthy !== true) {
-        checkHealth();
-      }
-    }, 3000);
+    const hasIdle = typeof window !== "undefined" && typeof window.requestIdleCallback === "function";
+    const idleId = hasIdle
+      ? window.requestIdleCallback(() => void checkOnce(), { timeout: 2500 })
+      : globalThis.setTimeout(() => void checkOnce(), 1500);
 
     return () => {
-      mounted = false;
-      clearInterval(interval);
+      active = false;
+      controller?.abort();
+      if (retryTimer) globalThis.clearTimeout(retryTimer);
+      if (hasIdle) {
+        window.cancelIdleCallback(idleId as number);
+      } else {
+        globalThis.clearTimeout(idleId as ReturnType<typeof setTimeout>);
+      }
     };
-  }, [isHealthy, router]);
+  }, []);
 
-  // isHealthy === null: Đang check lần đầu, cứ render children (để ko block SSR)
-  // isHealthy === true: Backend ổn định, render children bình thường
-  // isHealthy === false: Backend lỗi/chưa lên, hiện loading screen đè lên toàn màn hình
+  if (!isOffline || dismissed) return null;
 
   return (
-    <>
-      {children}
-      {isHealthy === false && (
-        <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center space-y-5 bg-white/95 backdrop-blur-sm">
-          <Loader2 className="h-14 w-14 animate-spin text-[#0a7d59]" />
-          <div className="text-center space-y-2">
-            <h2 className="text-2xl font-semibold text-[#083b2d]">
-              Hệ thống đang khởi động...
-            </h2>
-          </div>
-        </div>
-      )}
-    </>
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-5 left-5 z-50 flex max-w-md items-center gap-3 rounded-2xl border border-[#f0c7b4] bg-[#fff5f0] px-4 py-3 text-sm text-[#842d0d] shadow-lg"
+    >
+      <AlertTriangle className="h-4 w-4 shrink-0 text-[#b54315]" aria-hidden="true" />
+      <p className="flex-1 font-medium">
+        Chưa kết nối được máy chủ backend (cổng 8080). Đang tự kiểm tra lại...
+      </p>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        className="inline-flex items-center gap-1 rounded-lg bg-[#b54315] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#94340e]"
+      >
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+        Thử lại
+      </button>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        aria-label="Ẩn thông báo"
+        className="rounded-lg p-1 text-[#842d0d]/70 transition hover:bg-[#f0c7b4]/40 hover:text-[#842d0d]"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
   );
 }

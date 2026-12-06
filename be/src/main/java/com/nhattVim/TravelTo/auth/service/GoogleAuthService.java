@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.nhattVim.TravelTo.auth.dto.AuthResponse;
 import com.nhattVim.TravelTo.auth.dto.EmailPasswordLoginRequest;
 import com.nhattVim.TravelTo.auth.dto.GoogleAuthRequest;
+import com.nhattVim.TravelTo.auth.dto.RegisterRequest;
 import com.nhattVim.TravelTo.common.exception.BadRequestException;
 import com.nhattVim.TravelTo.config.properties.GoogleProperties;
 import com.nhattVim.TravelTo.config.properties.SecurityProperties;
@@ -55,8 +56,34 @@ public class GoogleAuthService {
     User user = userRepository.findByEmailIgnoreCase(tokenInfo.email())
         .map(existing -> updateExistingUser(existing, tokenInfo))
         .orElseGet(() -> createUser(tokenInfo));
+    if (user.isLocked()) {
+      throw new BadRequestException("Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ hỗ trợ.");
+    }
     user = syncRoleByAdminEmail(user);
 
+    String accessToken = jwtService.generateToken(user.getEmail());
+    return toAuthResponse(user, accessToken);
+  }
+
+  public AuthResponse register(RegisterRequest request) {
+    String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+    if (userRepository.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
+      throw new BadRequestException("Email này đã được đăng ký trong hệ thống");
+    }
+
+    UserRole role = isAdminEmail(normalizedEmail) ? UserRole.ADMIN : UserRole.USER;
+    User user = User.builder()
+        .email(normalizedEmail)
+        .fullName(request.fullName().trim())
+        .phone(request.phone() != null && !request.phone().isBlank() ? request.phone().trim() : null)
+        .provider(AuthProvider.LOCAL)
+        .providerUserId("local:" + normalizedEmail)
+        .passwordHash(passwordEncoder.encode(request.password()))
+        .role(role)
+        .locked(false)
+        .build();
+
+    user = userRepository.save(user);
     String accessToken = jwtService.generateToken(user.getEmail());
     return toAuthResponse(user, accessToken);
   }
@@ -65,6 +92,10 @@ public class GoogleAuthService {
     String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
     User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
         .orElseThrow(() -> new BadRequestException("Email hoặc mật khẩu không chính xác"));
+
+    if (user.isLocked()) {
+      throw new BadRequestException("Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ hỗ trợ.");
+    }
 
     if (user.getPasswordHash() == null || user.getPasswordHash().isBlank()) {
       throw new BadRequestException("Tài khoản chưa thiết lập mật khẩu. Vui lòng đăng nhập Google trước");
@@ -109,10 +140,18 @@ public class GoogleAuthService {
   }
 
   private User updateExistingUser(User user, GoogleTokenInfo tokenInfo) {
-    user.setFullName(normalizeName(tokenInfo.name(), user.getEmail()));
-    user.setAvatarUrl(tokenInfo.picture());
-    user.setProvider(AuthProvider.GOOGLE);
-    user.setProviderUserId(tokenInfo.subject());
+    if (user.getFullName() == null || user.getFullName().isBlank()) {
+      user.setFullName(normalizeName(tokenInfo.name(), user.getEmail()));
+    }
+    if ((user.getAvatarUrl() == null || user.getAvatarUrl().isBlank()) && tokenInfo.picture() != null) {
+      user.setAvatarUrl(tokenInfo.picture());
+    }
+    if (user.getProvider() == null) {
+      user.setProvider(AuthProvider.GOOGLE);
+    }
+    if (user.getProviderUserId() == null || user.getProviderUserId().isBlank()) {
+      user.setProviderUserId(tokenInfo.subject());
+    }
     if (isAdminEmail(user.getEmail())) {
       user.setRole(UserRole.ADMIN);
     }
@@ -145,9 +184,8 @@ public class GoogleAuthService {
   }
 
   private User syncRoleByAdminEmail(User user) {
-    UserRole expectedRole = isAdminEmail(user.getEmail()) ? UserRole.ADMIN : UserRole.USER;
-    if (user.getRole() != expectedRole) {
-      user.setRole(expectedRole);
+    if (isAdminEmail(user.getEmail()) && user.getRole() != UserRole.ADMIN) {
+      user.setRole(UserRole.ADMIN);
       return userRepository.save(user);
     }
     return user;

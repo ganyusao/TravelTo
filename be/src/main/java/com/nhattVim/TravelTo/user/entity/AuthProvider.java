@@ -1,5 +1,6 @@
 package com.nhattVim.TravelTo.user.entity;
 
 public enum AuthProvider {
-  GOOGLE
+  GOOGLE,
+  LOCAL
 }

@@ -16,5 +16,8 @@ public record TourListItemResponse(
         String departureLocation,
         String destinationLocation,
         int slotsAvailable,
-        List<String> nextDepartures) {
+        List<String> nextDepartures,
+        String transport,
+        Double averageRating,
+        long reviewCount) {
 }

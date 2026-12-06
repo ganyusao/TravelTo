@@ -5,7 +5,13 @@ export default auth((req) => {
   const pathname = req.nextUrl.pathname;
   const user = req.auth?.user;
 
-  if (pathname.startsWith("/bookings") && !user) {
+  if (
+    (pathname.startsWith("/bookings") ||
+      pathname.startsWith("/profile") ||
+      pathname.startsWith("/wishlists") ||
+      pathname.startsWith("/checkout")) &&
+    !user
+  ) {
     return NextResponse.redirect(new URL("/login", req.nextUrl.origin));
   }
 
@@ -22,5 +28,11 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/bookings/:path*", "/admin/:path*"],
+  matcher: [
+    "/bookings/:path*",
+    "/profile/:path*",
+    "/wishlists/:path*",
+    "/checkout/:path*",
+    "/admin/:path*",
+  ],
 };

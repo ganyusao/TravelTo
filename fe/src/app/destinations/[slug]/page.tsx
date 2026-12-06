@@ -32,15 +32,16 @@ export default async function DestinationPage({ params }: DestinationPageProps) 
     <div className="flex min-h-screen flex-col bg-white">
       <SiteHeader />
 
-      <main className="flex-1 pb-20">
+      <main id="main-content" tabIndex={-1} className="flex-1 pb-20 outline-none">
         {/* Full-width Hero Banner */}
-        <div className="relative h-[60vh] w-full md:h-[75vh]">
+        <div className="relative h-[55vh] w-full md:h-[70vh]">
           <Image
             src={destination.imageUrl}
             alt={destination.name}
             fill
             className="object-cover"
             priority
+            fetchPriority="high"
             sizes="100vw"
           />
           {/* Gradient Overlay for Text Readability */}

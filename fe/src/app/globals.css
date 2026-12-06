@@ -2,15 +2,36 @@
 @plugin "@tailwindcss/typography";
 
 :root {
-  --background: #effff7;
-  --foreground: #0d3528;
+  --surface: #f7faf8;
+  --surface-elevated: #ffffff;
+  --surface-tint: #edf6f1;
+  --ink: #0b2820;
+  --ink-muted: #3d5a52;
+  --brand: #128564;
+  --brand-hover: #0e6f53;
+  --accent: #b54315;
+  --accent-hover: #94340e;
+  --border: #d6e6df;
+  --background: var(--surface);
+  --foreground: var(--ink);
+  color-scheme: light;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sora);
-  --font-mono: var(--font-space-grotesk);
+  --font-sans: var(--font-sans-loaded), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono-loaded), ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -18,61 +39,197 @@ body {
     radial-gradient(circle at 15% 10%, #c9ffe8 0%, rgba(201, 255, 232, 0) 34%),
     radial-gradient(circle at 85% 4%, #ffe4a3 0%, rgba(255, 228, 163, 0) 24%),
     linear-gradient(180deg, #f7fff9 0%, #e9fff3 100%);
-  color: var(--foreground);
-  font-family: var(--font-sora), sans-serif;
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.55;
+  overflow-x: clip;
+  min-height: 100vh;
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Skip link for keyboard accessibility */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  border-radius: 0.75rem;
+  background: var(--brand);
+  color: #ffffff;
+  padding: 0.625rem 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus-visible {
+  top: 1rem;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Accessible focus indicator */
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2.5px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Scroll-driven reading progress bar (progressive enhancement) */
+.scroll-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--brand), var(--accent));
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  z-index: 60;
+  pointer-events: none;
+  display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-progress-bar {
+      display: block;
+      animation: grow-scroll-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+@keyframes grow-scroll-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Original subtle grid overlay over gradient background */
 .app-shell {
   position: relative;
+  isolation: isolate;
 }
 
 .app-shell::before {
   content: "";
   position: fixed;
   inset: 0;
-  background-image: linear-gradient(to right, rgba(5, 85, 56, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(5, 85, 56, 0.04) 1px, transparent 1px);
+  background-image:
+    linear-gradient(to right, rgba(5, 85, 56, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(5, 85, 56, 0.045) 1px, transparent 1px);
   background-size: 26px 26px;
   pointer-events: none;
   z-index: -1;
 }
 
-.hero-noise {
-  isolation: isolate;
+/* Defer offscreen rendering for below-the-fold sections (MWG) */
+.deferred-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 520px;
 }
 
-.hero-orb {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(2px);
-  animation: float-orb 7s ease-in-out infinite;
+/* Isolated widget containment */
+.isolated-widget {
+  contain: layout style;
 }
 
-.hero-orb-a {
-  right: -3rem;
-  top: -3rem;
-  height: 12rem;
-  width: 12rem;
-  background: radial-gradient(circle, rgba(19, 170, 119, 0.45), rgba(19, 170, 119, 0.05));
+/* Native <dialog> modal styling & smooth top-layer transitions (MWG) */
+dialog.app-dialog {
+  margin: auto;
+  max-width: min(92vw, 34rem);
+  width: 100%;
+  border-radius: 1.5rem;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--ink);
+  padding: 0;
+  box-shadow: 0 24px 60px rgba(11, 40, 32, 0.18);
 }
 
-.hero-orb-b {
-  left: 30%;
-  bottom: -4rem;
-  height: 10rem;
-  width: 10rem;
-  background: radial-gradient(circle, rgba(255, 179, 89, 0.42), rgba(255, 179, 89, 0.08));
-  animation-delay: 900ms;
+dialog.app-dialog-wide {
+  max-width: min(94vw, 46rem);
 }
 
-@keyframes float-orb {
+dialog:modal {
+  overscroll-behavior: contain;
+}
 
-  0%,
-  100% {
+dialog::backdrop {
+  background: rgba(11, 40, 32, 0.48);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.app-dialog {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    transition:
+      opacity 0.2s ease-out,
+      transform 0.2s ease-out,
+      display 0.2s allow-discrete,
+      overlay 0.2s allow-discrete;
+  }
+
+  dialog.app-dialog[open] {
+    opacity: 1;
     transform: translateY(0) scale(1);
   }
 
-  50% {
-    transform: translateY(-12px) scale(1.04);
+  @starting-style {
+    dialog.app-dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+  }
+}
+
+/* Utility for clean horizontal strips without webkit scrollbar clutter */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Subtle panel reveal for chat / popovers */
+@media (prefers-reduced-motion: no-preference) {
+  .animate-panel-in {
+    animation: panel-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Forced colors support (WCAG High Contrast) */
+@media (forced-colors: active) {
+  dialog.app-dialog {
+    border: 2px solid CanvasText;
   }
 }

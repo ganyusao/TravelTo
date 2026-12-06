@@ -1,103 +1,180 @@
 import Link from "next/link";
 import { auth } from "@/auth";
 import { getDashboardStats } from "@/lib/api/private";
-import { RevenueChart } from "@/components/admin/revenue-chart";
+import { RevenueChartLazy } from "@/components/admin/revenue-chart-lazy";
+import { formatCurrencyVnd, formatDateVi } from "@/lib/format";
 
-export default async function AdminDashboardPage() {
+interface AdminDashboardPageProps {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function AdminDashboardPage({ searchParams }: AdminDashboardPageProps) {
   const session = await auth();
   const token = session?.backendAccessToken;
+  const resolved = searchParams ? await searchParams : {};
+  const months: 6 | 12 = resolved.months === "12" ? 12 : 6;
 
   let stats = null;
   if (token) {
-    try {
-      stats = await getDashboardStats(token);
-    } catch (e) {
-      console.error("Failed to fetch dashboard stats", e);
-    }
+    stats = await getDashboardStats(token, months).catch(() => null);
   }
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("vi-VN", {
-      style: "currency",
-      currency: "VND",
-    }).format(value);
-  };
 
   return (
     <div className="space-y-7">
-      <section>
-        <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#0a7d59]">Dashboard</p>
-        <h2 className="mt-2 text-4xl font-semibold text-[#083b2d]">Toàn cảnh hệ thống quản trị</h2>
-        <p className="mt-2 max-w-3xl text-base text-[#34594d]">
-          Đây là khu vực riêng cho quản trị viên. Bạn có thể kiểm soát người dùng, tour và toàn bộ booking mà không lẫn với giao diện đặt tour của khách.
-        </p>
-      </section>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold text-[#128564]">Tổng quan kinh doanh</p>
+          <h2 className="mt-1 text-3xl font-extrabold text-[#0b2820]">Bảng điều khiển quản trị</h2>
+        </div>
+
+        <div className="inline-flex rounded-xl border border-[#d6e6df] bg-[#f7faf8] p-1 text-xs font-bold">
+          <Link
+            href="/admin?months=6"
+            className={`rounded-lg px-3.5 py-1.5 transition ${
+              months === 6 ? "bg-[#128564] text-white" : "text-[#3d5a52] hover:text-[#0b2820]"
+            }`}
+          >
+            6 tháng
+          </Link>
+          <Link
+            href="/admin?months=12"
+            className={`rounded-lg px-3.5 py-1.5 transition ${
+              months === 12 ? "bg-[#128564] text-white" : "text-[#3d5a52] hover:text-[#0b2820]"
+            }`}
+          >
+            12 tháng
+          </Link>
+        </div>
+      </div>
 
       {stats ? (
         <>
-          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <article className="rounded-2xl border border-[#cdece0] bg-[#f8fffb] p-4">
-              <p className="text-sm uppercase tracking-[0.16em] text-[#0a7d59]">Tổng doanh thu</p>
-              <p className="mt-2 text-3xl font-semibold text-[#083b2d]">{formatCurrency(stats.totalRevenue || 0)}</p>
+          {/* High-contrast KPI Cards */}
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <article className="rounded-2xl border border-[#d6e6df] bg-[#f7faf8] p-4">
+              <p className="text-xs font-bold text-[#3d5a52]">Tổng doanh thu</p>
+              <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-[#128564]">
+                {formatCurrencyVnd(stats.totalRevenue || 0)}
+              </p>
             </article>
-            <article className="rounded-2xl border border-[#cdece0] bg-[#f8fffb] p-4">
-              <p className="text-sm uppercase tracking-[0.16em] text-[#0a7d59]">Tổng booking</p>
-              <p className="mt-2 text-4xl font-semibold text-[#083b2d]">{stats.totalBookings}</p>
+            <article className="rounded-2xl border border-[#d6e6df] bg-[#f7faf8] p-4">
+              <p className="text-xs font-bold text-[#3d5a52]">Tổng đơn đặt tour</p>
+              <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-[#0b2820]">
+                {stats.totalBookings}
+              </p>
             </article>
-            <article className="rounded-2xl border border-[#cdece0] bg-[#f8fffb] p-4">
-              <p className="text-sm uppercase tracking-[0.16em] text-[#0a7d59]">Người dùng</p>
-              <p className="mt-2 text-4xl font-semibold text-[#92c0ff]">{stats.totalUsers}</p>
+            <article className="rounded-2xl border border-[#d6e6df] bg-[#f7faf8] p-4">
+              <p className="text-xs font-bold text-[#3d5a52]">Người dùng</p>
+              <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-[#174ea6]">
+                {stats.totalUsers}
+              </p>
             </article>
-            <article className="rounded-2xl border border-[#cdece0] bg-[#f8fffb] p-4">
-              <p className="text-sm uppercase tracking-[0.16em] text-[#0a7d59]">Tour đang mở</p>
-              <p className="mt-2 text-4xl font-semibold text-[#7cf4c4]">{stats.totalTours}</p>
+            <article className="rounded-2xl border border-[#d6e6df] bg-[#f7faf8] p-4">
+              <p className="text-xs font-bold text-[#3d5a52]">Tour hệ thống</p>
+              <p className="mt-2 font-mono text-3xl font-extrabold tabular-nums text-[#b54315]">
+                {stats.totalTours}
+              </p>
             </article>
           </section>
 
-          <section>
-            <RevenueChart data={stats.monthlyRevenue || []} />
+          {/* Status Breakdown */}
+          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-[#f0d590] bg-[#fff8e6] p-4">
+              <p className="text-xs font-bold text-[#8a5d00]">Chờ xác nhận</p>
+              <p className="mt-1 font-mono text-2xl font-extrabold text-[#6b4700]">{stats.pendingBookings}</p>
+            </div>
+            <div className="rounded-xl border border-[#a8dac8] bg-[#edf6f1] p-4">
+              <p className="text-xs font-bold text-[#128564]">Đã xác nhận</p>
+              <p className="mt-1 font-mono text-2xl font-extrabold text-[#0b2820]">{stats.confirmedBookings}</p>
+            </div>
+            <div className="rounded-xl border border-[#bdd5f7] bg-[#ebf4ff] p-4">
+              <p className="text-xs font-bold text-[#174ea6]">Hoàn thành</p>
+              <p className="mt-1 font-mono text-2xl font-extrabold text-[#123c80]">{stats.completedBookings}</p>
+            </div>
+            <div className="rounded-xl border border-[#f3c2ba] bg-[#fff2f0] p-4">
+              <p className="text-xs font-bold text-[#b9321e]">Đã hủy</p>
+              <p className="mt-1 font-mono text-2xl font-extrabold text-[#8e2212]">{stats.cancelledBookings}</p>
+            </div>
           </section>
+
+          <RevenueChartLazy data={stats.monthlyRevenue || []} />
+
+          {/* Top Tours & Recent Bookings */}
+          <div className="grid gap-6 xl:grid-cols-2">
+            <section className="rounded-2xl border border-[#d6e6df] bg-[#fafdfb] p-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-[#0b2820]">Top tour doanh thu cao</h3>
+                <Link href="/admin/tours" className="text-xs font-semibold text-[#128564] hover:underline">
+                  Quản lý tour
+                </Link>
+              </div>
+              <div className="mt-4 space-y-3">
+                {stats.topTours && stats.topTours.length > 0 ? (
+                  stats.topTours.map((t, i) => (
+                    <div
+                      key={t.tourId}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#e3efe9] bg-white px-4 py-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-[#0b2820]">
+                          {i + 1}. {t.tourTitle}
+                        </p>
+                        <p className="text-xs text-[#3d5a52]">
+                          {t.provinceName} · {t.bookingCount} đơn
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-mono font-bold text-[#128564]">
+                        {formatCurrencyVnd(t.revenue)}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-[#3d5a52]">Chưa có dữ liệu tour bán chạy.</p>
+                )}
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-[#d6e6df] bg-[#fafdfb] p-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-[#0b2820]">Booking mới nhất</h3>
+                <Link href="/admin/bookings" className="text-xs font-semibold text-[#128564] hover:underline">
+                  Xem tất cả
+                </Link>
+              </div>
+              <div className="mt-4 space-y-3">
+                {stats.recentBookings && stats.recentBookings.length > 0 ? (
+                  stats.recentBookings.map((b) => (
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#e3efe9] bg-white px-4 py-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-[#0b2820]">
+                          #{b.id} · {b.tourTitle}
+                        </p>
+                        <p className="text-xs text-[#3d5a52]">
+                          {b.contactName || b.customerName} · {formatDateVi(b.travelDate)}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-mono text-xs font-bold text-[#b54315]">
+                          {formatCurrencyVnd(b.totalPrice)}
+                        </p>
+                        <p className="text-[11px] font-semibold text-[#3d5a52]">{b.status}</p>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-[#3d5a52]">Chưa có booking nào.</p>
+                )}
+              </div>
+            </section>
+          </div>
         </>
       ) : (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-600">
-          Không thể tải dữ liệu thống kê. Vui lòng kiểm tra lại kết nối hoặc đăng nhập lại.
+        <div className="rounded-xl border border-[#f2c0b4] bg-[#fff5f2] p-4 text-sm font-medium text-[#9e2b14]">
+          Không thể tải dữ liệu thống kê. Vui lòng kiểm tra kết nối backend.
         </div>
-      )}
-
-      <section className="grid gap-4 lg:grid-cols-3">
-        <Link href="/admin/users" className="rounded-2xl border border-[#cdece0] bg-white p-5 transition hover:border-[#9ad9bf] hover:bg-[#f5fff9]">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#0a7d59]">User Management</p>
-          <h3 className="mt-2 text-2xl font-semibold text-[#083b2d]">Quản lí user</h3>
-          <p className="mt-2 text-base text-[#355a4d]">Theo dõi tài khoản, vai trò và trạng thái hoạt động theo email.</p>
-        </Link>
-
-        <Link href="/admin/tours" className="rounded-2xl border border-[#cdece0] bg-white p-5 transition hover:border-[#9ad9bf] hover:bg-[#f5fff9]">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#0a7d59]">Tour Management</p>
-          <h3 className="mt-2 text-2xl font-semibold text-[#083b2d]">Quản lí tour</h3>
-          <p className="mt-2 text-base text-[#355a4d]">Xem tồn chỗ, cấu trúc tuyến và kiểm tra chất lượng dữ liệu tour.</p>
-        </Link>
-
-        <Link href="/admin/bookings" className="rounded-2xl border border-[#cdece0] bg-white p-5 transition hover:border-[#9ad9bf] hover:bg-[#f5fff9]">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#0a7d59]">Booking Management</p>
-          <h3 className="mt-2 text-2xl font-semibold text-[#083b2d]">Quản lí booking</h3>
-          <p className="mt-2 text-base text-[#355a4d]">Xác nhận, theo dõi hoặc hủy đơn đặt tour của khách hàng.</p>
-        </Link>
-      </section>
-
-      {stats && (
-        <section className="rounded-2xl border border-[#cdece0] bg-white p-5">
-          <h3 className="text-xl font-semibold text-[#083b2d]">Tình trạng booking</h3>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-[#e1f3eb] bg-[#f7fffb] p-4">
-              <p className="text-sm uppercase tracking-wide text-[#0a7d59]">Chờ xác nhận (Pending)</p>
-              <p className="mt-1 text-3xl font-semibold text-[#ffd166]">{stats.pendingBookings}</p>
-            </div>
-            <div className="rounded-xl border border-[#e1f3eb] bg-[#f7fffb] p-4">
-              <p className="text-sm uppercase tracking-wide text-[#0a7d59]">Đã hoàn thành (Completed)</p>
-              <p className="mt-1 text-3xl font-semibold text-[#78f5bf]">{stats.completedBookings}</p>
-            </div>
-          </div>
-        </section>
       )}
     </div>
   );

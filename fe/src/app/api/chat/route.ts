@@ -3,9 +3,6 @@ import { streamText, tool } from 'ai';
 import { z } from 'zod';
 import { getTours, getTourDetail } from '@/lib/api/public';
 
-// Bypass SSL certificate errors in local development proxy
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 const google = createGoogleGenerativeAI({
   apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY || '',
 });

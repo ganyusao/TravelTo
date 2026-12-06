@@ -142,14 +142,29 @@ export function ProfileForm({
         </div>
 
         <div className="border-b border-[#eafbf3] pb-2 md:col-span-2">
-          <label className="text-xs md:text-sm font-semibold uppercase tracking-wider text-[#355a4d]">Địa chỉ</label>
+          <label htmlFor="profile-avatar" className="text-xs md:text-sm font-semibold text-[#3d5a52]">Ảnh đại diện (URL)</label>
           <input
+            id="profile-avatar"
+            type="url"
+            value={formData.avatarUrl}
+            onChange={(e) => setFormData({ ...formData, avatarUrl: e.target.value })}
+            disabled={loading}
+            placeholder="https://..."
+            className="w-full border-0 bg-transparent px-0 py-2 text-base font-medium text-[#0b2820] transition focus:border-[#128564] focus:outline-none focus:ring-0"
+          />
+        </div>
+
+        <div className="border-b border-[#eafbf3] pb-2 md:col-span-2">
+          <label htmlFor="profile-address" className="text-xs md:text-sm font-semibold text-[#3d5a52]">Địa chỉ</label>
+          <input
+            id="profile-address"
             type="text"
+            autoComplete="street-address"
             value={formData.address}
             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
             disabled={loading}
             placeholder="Chưa cập nhật..."
-            className="w-full border-0 bg-transparent px-0 py-2 text-base font-medium text-[#083b2d] transition focus:border-[#0a7d59] focus:outline-none focus:ring-0"
+            className="w-full border-0 bg-transparent px-0 py-2 text-base font-medium text-[#0b2820] transition focus:border-[#128564] focus:outline-none focus:ring-0"
           />
         </div>
       </div>

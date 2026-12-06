@@ -13,6 +13,7 @@ public record UserDto(
     String avatarUrl,
     AuthProvider provider,
     UserRole role,
+    boolean locked,
     Instant createdAt,
     Instant updatedAt
 ) {}

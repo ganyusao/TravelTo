@@ -24,7 +24,10 @@ public record AdminTourDetailResponse(
     Instant createdAt,
     Instant updatedAt,
     List<TourDepartureResponse> departures,
-    TourAdditionalInfo additionalInfo) {
+    TourAdditionalInfo additionalInfo,
+    String itinerary,
+    String includedServices,
+    String excludedServices) {
 
   public record TourAdditionalInfo(
       String attractions,

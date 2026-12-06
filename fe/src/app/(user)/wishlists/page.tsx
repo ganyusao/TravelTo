@@ -38,9 +38,11 @@ export default async function WishlistPage() {
             <article key={item.id} className="group overflow-hidden rounded-3xl border border-[#d3efe4] bg-white shadow-[0_14px_30px_rgba(14,95,68,0.08)] transition-transform duration-300 hover:-translate-y-1">
               <div className="relative h-48 overflow-hidden">
                 <Image
-                  src={item.tourImageUrl || "https://images.unsplash.com/photo-1501785888041-af3ef285b470?q=80&w=2070&auto=format&fit=crop"}
+                  src={item.tourImageUrl || "/destinations/halong.webp"}
                   alt={item.tourTitle}
                   fill
+                  loading="lazy"
+                  sizes="(max-width: 768px) 100vw, 40vw"
                   className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               </div>

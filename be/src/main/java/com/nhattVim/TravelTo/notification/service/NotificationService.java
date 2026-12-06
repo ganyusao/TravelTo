@@ -60,6 +60,26 @@ public class NotificationService {
         notificationRepository.save(notification);
     }
 
+    @Transactional
+    public void markAllAsRead(String email) {
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        notificationRepository.markAllAsRead(user.getId());
+    }
+
+    @Transactional
+    public void notifyUser(User recipient, User sender, String message, String relatedUrl) {
+        if (recipient == null) return;
+        Notification notif = Notification.builder()
+                .recipient(recipient)
+                .sender(sender)
+                .message(message)
+                .relatedUrl(relatedUrl)
+                .isRead(false)
+                .build();
+        notificationRepository.save(notif);
+    }
+
     private NotificationDto mapToDto(Notification notif) {
         NotificationDto.SenderDto senderDto = null;
         if (notif.getSender() != null) {

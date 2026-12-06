@@ -4,14 +4,12 @@ import { destinationsList } from "@/lib/data/destinations";
 
 export function DestinationsSection() {
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <SectionTitle
-          eyebrow="Điểm đến ấn tượng"
-          title="Cẩm nang du lịch"
-          subtitle="Khám phá những vùng đất mới lạ cùng những kinh nghiệm du lịch đáng nhớ."
-        />
-      </div>
+    <section className="deferred-section space-y-6">
+      <SectionTitle
+        eyebrow="Cẩm nang địa phương"
+        title="Điểm đến được yêu thích nhất"
+        subtitle="Tổng hợp kinh nghiệm ăn uống, lịch trình và thời điểm đẹp nhất tại những vùng đất nổi bật của Việt Nam."
+      />
 
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {destinationsList.map((destination) => (

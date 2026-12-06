@@ -11,6 +11,7 @@ import {
 import ConfirmSubmitButton from "@/components/shared/confirm-submit-button";
 import { ApiHttpError } from "@/lib/api/client";
 import { getAdminTourDetail } from "@/lib/api/private";
+import { VIETNAM_PROVINCES } from "@/lib/data/provinces";
 import { formatCurrencyVnd, formatDateVi } from "@/lib/format";
 import { TourDeparture } from "@/types/travel";
 
@@ -128,10 +129,7 @@ export default async function AdminTourDetailPage({ params, searchParams }: Admi
 
   const departures = sortedDepartures(tour.departures);
   const nearestUpcomingDepartureId = findNearestUpcomingDepartureId(departures);
-
-  const provincesRes = await fetch("https://provinces.open-api.vn/api/v2/p/");
-  const rawProvinces: { name: string; codename: string; code: number }[] = await provincesRes.json();
-  const provinces = rawProvinces.map((p) => ({ code: p.codename, name: p.name }));
+  const provinces = VIETNAM_PROVINCES;
 
   return (
     <div className="space-y-6">
@@ -379,6 +377,36 @@ export default async function AdminTourDetailPage({ params, searchParams }: Admi
                 name="promotion"
                 defaultValue={tour.additionalInfo.promotion ?? ""}
                 rows={2}
+                className="w-full rounded-xl border border-[#a7d9c5] px-3 py-2 text-base text-[#123d31]"
+              />
+            </label>
+
+            <label className="space-y-1 text-base text-[#355a4d] md:col-span-2">
+              Lịch trình từng ngày (mỗi ngày 1 dòng, dùng | ngăn cách tiêu đề & chi tiết)
+              <textarea
+                name="itinerary"
+                defaultValue={tour.itinerary ?? ""}
+                rows={4}
+                className="w-full rounded-xl border border-[#a7d9c5] px-3 py-2 text-base text-[#123d31]"
+              />
+            </label>
+
+            <label className="space-y-1 text-base text-[#355a4d]">
+              Dịch vụ bao gồm (mỗi dòng 1 mục)
+              <textarea
+                name="includedServices"
+                defaultValue={tour.includedServices ?? ""}
+                rows={3}
+                className="w-full rounded-xl border border-[#a7d9c5] px-3 py-2 text-base text-[#123d31]"
+              />
+            </label>
+
+            <label className="space-y-1 text-base text-[#355a4d]">
+              Không bao gồm (mỗi dòng 1 mục)
+              <textarea
+                name="excludedServices"
+                defaultValue={tour.excludedServices ?? ""}
+                rows={3}
                 className="w-full rounded-xl border border-[#a7d9c5] px-3 py-2 text-base text-[#123d31]"
               />
             </label>

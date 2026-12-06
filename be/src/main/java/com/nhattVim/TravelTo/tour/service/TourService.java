@@ -8,13 +8,14 @@ import com.nhattVim.TravelTo.tour.dto.AdminTourDepartureUpsertRequest;
 import com.nhattVim.TravelTo.tour.dto.AdminTourListItemResponse;
 import com.nhattVim.TravelTo.tour.dto.AdminTourUpsertRequest;
 import com.nhattVim.TravelTo.tour.dto.PagedResponse;
-import com.nhattVim.TravelTo.tour.dto.TourDetailResponse;
 import com.nhattVim.TravelTo.tour.dto.TourDepartureResponse;
+import com.nhattVim.TravelTo.tour.dto.TourDetailResponse;
 import com.nhattVim.TravelTo.tour.dto.TourFilterOptionsResponse;
 import com.nhattVim.TravelTo.tour.dto.TourListItemResponse;
-import com.nhattVim.TravelTo.tour.entity.TourDeparture;
 import com.nhattVim.TravelTo.tour.entity.Tour;
+import com.nhattVim.TravelTo.tour.entity.TourDeparture;
 import com.nhattVim.TravelTo.tour.entity.TourStatus;
+import com.nhattVim.TravelTo.tour.repository.ReviewRepository;
 import com.nhattVim.TravelTo.tour.repository.TourDepartureRepository;
 import com.nhattVim.TravelTo.tour.repository.TourRepository;
 import java.math.BigDecimal;
@@ -36,40 +37,67 @@ public class TourService {
   private final TourRepository tourRepository;
   private final TourDepartureRepository tourDepartureRepository;
   private final BookingRepository bookingRepository;
+  private final ReviewRepository reviewRepository;
 
   public TourService(
       TourRepository tourRepository,
       TourDepartureRepository tourDepartureRepository,
-      BookingRepository bookingRepository) {
+      BookingRepository bookingRepository,
+      ReviewRepository reviewRepository) {
     this.tourRepository = tourRepository;
     this.tourDepartureRepository = tourDepartureRepository;
     this.bookingRepository = bookingRepository;
+    this.reviewRepository = reviewRepository;
+  }
+
+  private record RatingStat(Double averageRating, long reviewCount) {}
+
+  private Sort resolveSort(String sort) {
+    if (sort == null) return Sort.by(Sort.Direction.DESC, "createdAt");
+    return switch (sort) {
+      case "price_asc" -> Sort.by(Sort.Direction.ASC, "price");
+      case "price_desc" -> Sort.by(Sort.Direction.DESC, "price");
+      case "duration_asc" -> Sort.by(Sort.Direction.ASC, "days");
+      case "duration_desc" -> Sort.by(Sort.Direction.DESC, "days");
+      default -> Sort.by(Sort.Direction.DESC, "createdAt");
+    };
   }
 
   @Transactional(readOnly = true)
   public PagedResponse<TourListItemResponse> getTours(
+      String q,
       String provinceCode,
       String departureLocation,
       String destinationLocation,
       BigDecimal minPrice,
       BigDecimal maxPrice,
+      Integer minDays,
+      Integer maxDays,
+      String sort,
       int page,
       int size) {
-    var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+    var pageable = PageRequest.of(page, size, resolveSort(sort));
     Page<Tour> tourPage = tourRepository.searchPublished(
         TourStatus.PUBLISHED,
+        q != null ? q.trim() : null,
         provinceCode,
         departureLocation,
         destinationLocation,
         minPrice,
         maxPrice,
+        minDays,
+        maxDays,
         pageable);
 
     List<Long> tourIds = tourPage.getContent().stream().map(Tour::getId).toList();
     Map<Long, List<TourDeparture>> departuresMap = fetchNextDeparturesMapFull(tourIds);
+    Map<Long, RatingStat> ratingMap = fetchRatingStats(tourIds);
 
     List<TourListItemResponse> items = tourPage.getContent().stream()
-        .map(tour -> toListItem(tour, departuresMap.getOrDefault(tour.getId(), new ArrayList<>())))
+        .map(tour -> toListItem(
+            tour,
+            departuresMap.getOrDefault(tour.getId(), new ArrayList<>()),
+            ratingMap.get(tour.getId())))
         .toList();
 
     return new PagedResponse<>(items, tourPage.getTotalElements(), tourPage.getTotalPages(), page, size);
@@ -80,7 +108,8 @@ public class TourService {
     Tour tour = tourRepository.findById(id)
         .filter(item -> item.getStatus() == TourStatus.PUBLISHED)
         .orElseThrow(() -> new NotFoundException("Không tìm thấy tour"));
-    return toDetail(tour);
+    RatingStat rating = fetchRatingStats(List.of(tour.getId())).get(tour.getId());
+    return toDetail(tour, rating);
   }
 
   @Transactional(readOnly = true)
@@ -211,9 +240,13 @@ public class TourService {
     List<Tour> tours = tourRepository.findTop6ByStatusOrderByCreatedAtDesc(TourStatus.PUBLISHED);
     List<Long> tourIds = tours.stream().map(Tour::getId).toList();
     Map<Long, List<TourDeparture>> departuresMap = fetchNextDeparturesMapFull(tourIds);
-    
+    Map<Long, RatingStat> ratingMap = fetchRatingStats(tourIds);
+
     return tours.stream()
-        .map(tour -> toListItem(tour, departuresMap.getOrDefault(tour.getId(), new ArrayList<>())))
+        .map(tour -> toListItem(
+            tour,
+            departuresMap.getOrDefault(tour.getId(), new ArrayList<>()),
+            ratingMap.get(tour.getId())))
         .toList();
   }
 
@@ -227,7 +260,19 @@ public class TourService {
         .collect(Collectors.groupingBy(d -> d.getTour().getId()));
   }
 
-  private TourListItemResponse toListItem(Tour tour, List<TourDeparture> nextDepartures) {
+  private Map<Long, RatingStat> fetchRatingStats(List<Long> tourIds) {
+    Map<Long, RatingStat> result = new HashMap<>();
+    if (tourIds == null || tourIds.isEmpty()) return result;
+    for (Object[] row : reviewRepository.findRatingStatsByTourIds(tourIds)) {
+      Long tourId = ((Number) row[0]).longValue();
+      Double avg = row[1] != null ? Math.round(((Number) row[1]).doubleValue() * 10.0) / 10.0 : null;
+      long count = ((Number) row[2]).longValue();
+      result.put(tourId, new RatingStat(avg, count));
+    }
+    return result;
+  }
+
+  private TourListItemResponse toListItem(Tour tour, List<TourDeparture> nextDepartures, RatingStat rating) {
     List<String> departureDates = nextDepartures.stream().map(d -> d.getDepartureDate().toString()).toList();
     int slotsAvailable = nextDepartures.isEmpty() ? 0 : nextDepartures.getFirst().getSlotsAvailable();
     return new TourListItemResponse(
@@ -243,7 +288,10 @@ public class TourService {
         tour.getDepartureLocation(),
         tour.getDestinationLocation(),
         slotsAvailable,
-        departureDates);
+        departureDates,
+        tour.getTransport(),
+        rating != null ? rating.averageRating() : null,
+        rating != null ? rating.reviewCount() : 0L);
   }
 
   private AdminTourListItemResponse toAdminListItem(Tour tour) {
@@ -263,7 +311,7 @@ public class TourService {
         tour.getUpdatedAt());
   }
 
-  private TourDetailResponse toDetail(Tour tour) {
+  private TourDetailResponse toDetail(Tour tour, RatingStat rating) {
     List<String> imageUrls = tour.getImageUrls() == null ? new ArrayList<>() : new ArrayList<>(tour.getImageUrls());
     if (imageUrls.isEmpty() && tour.getImageUrl() != null && !tour.getImageUrl().isBlank()) {
       imageUrls.add(tour.getImageUrl());
@@ -305,7 +353,12 @@ public class TourService {
             tour.getIdealTime(),
             tour.getTransport(),
             tour.getPromotion(),
-            tour.getNotes()));
+            tour.getNotes()),
+        tour.getItinerary(),
+        tour.getIncludedServices(),
+        tour.getExcludedServices(),
+        rating != null ? rating.averageRating() : null,
+        rating != null ? rating.reviewCount() : 0L);
   }
 
   private AdminTourDetailResponse toAdminDetail(Tour tour) {
@@ -353,7 +406,10 @@ public class TourService {
             tour.getIdealTime(),
             tour.getTransport(),
             tour.getPromotion(),
-            tour.getNotes()));
+            tour.getNotes()),
+        tour.getItinerary(),
+        tour.getIncludedServices(),
+        tour.getExcludedServices());
   }
 
   private void applyUpsert(Tour tour, AdminTourUpsertRequest request) {
@@ -380,6 +436,9 @@ public class TourService {
     tour.setTransport(normalizeOptional(request.transport()));
     tour.setPromotion(normalizeOptional(request.promotion()));
     tour.setNotes(normalizeOptional(request.notes()));
+    tour.setItinerary(normalizeOptional(request.itinerary()));
+    tour.setIncludedServices(normalizeOptional(request.includedServices()));
+    tour.setExcludedServices(normalizeOptional(request.excludedServices()));
     tour.setStatus(request.status());
   }
 
@@ -398,11 +457,9 @@ public class TourService {
     if (imageUrl != null && !imageUrl.isBlank()) {
       return imageUrl.trim();
     }
-
     if (!imageUrls.isEmpty()) {
       return imageUrls.getFirst();
     }
-
     return null;
   }
 
@@ -433,11 +490,9 @@ public class TourService {
     if (request.returnDate().isBefore(request.departureDate())) {
       throw new BadRequestException("Ngày về phải lớn hơn hoặc bằng ngày đi");
     }
-
     if (request.slotsAvailable() > request.slotsTotal()) {
       throw new BadRequestException("slotsAvailable không được lớn hơn slotsTotal");
     }
-
     if (request.price().compareTo(BigDecimal.ZERO) <= 0) {
       throw new BadRequestException("price phải lớn hơn 0");
     }
@@ -457,14 +512,18 @@ public class TourService {
     Tour tour = findTourOrThrow(tourId);
     PageRequest pageRequest = PageRequest.of(page, size);
     Page<Tour> tours = tourRepository.findRelatedToursByPrice(TourStatus.PUBLISHED, tour.getId(), tour.getPrice(), pageRequest);
-    
+
     List<Long> tourIds = tours.getContent().stream().map(Tour::getId).toList();
     Map<Long, List<TourDeparture>> departuresMap = fetchNextDeparturesMapFull(tourIds);
-    
+    Map<Long, RatingStat> ratingMap = fetchRatingStats(tourIds);
+
     List<TourListItemResponse> items = tours.getContent().stream()
-        .map(t -> toListItem(t, departuresMap.getOrDefault(t.getId(), new ArrayList<>())))
+        .map(t -> toListItem(
+            t,
+            departuresMap.getOrDefault(t.getId(), new ArrayList<>()),
+            ratingMap.get(t.getId())))
         .toList();
-        
+
     return new PagedResponse<>(items, tours.getTotalElements(), tours.getTotalPages(), page, size);
   }
 }

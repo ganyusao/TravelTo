@@ -12,5 +12,7 @@ public record BookingCreateRequest(
         Integer infantGuests,
         @NotNull(message = "Tên liên hệ không được để trống") String contactName,
         @NotNull(message = "Số điện thoại không được để trống") String contactPhone,
-        String contactNotes) {
+        String contactNotes,
+        String voucherCode,
+        String paymentMethod) {
 }

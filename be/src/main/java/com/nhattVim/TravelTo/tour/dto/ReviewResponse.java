@@ -9,6 +9,8 @@ import java.util.List;
 @Builder
 public class ReviewResponse {
     private Long id;
+    private Long tourId;
+    private String tourTitle;
     private Integer rating;
     private String comment;
     private Instant createdAt;
@@ -21,5 +23,6 @@ public class ReviewResponse {
         private Long id;
         private String fullName;
         private String avatarUrl;
+        private String role;
     }
 }

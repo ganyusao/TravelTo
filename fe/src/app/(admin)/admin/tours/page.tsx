@@ -75,6 +75,7 @@ export default async function AdminTourListPage({ searchParams }: AdminTourListP
   const params = searchParams ? await searchParams : {};
   const feedback = feedbackText(params);
   const keyword = normalizeText(pickSingle(params.q) ?? "");
+  const statusFilter = (pickSingle(params.status) ?? "ALL").toUpperCase();
   const currentPage = parsePositiveInt(pickSingle(params.page), 1);
   const pageSize = Math.min(parsePositiveInt(pickSingle(params.size), 8), 20);
 
@@ -86,6 +87,9 @@ export default async function AdminTourListPage({ searchParams }: AdminTourListP
   });
 
   const filteredTours = tours.items.filter((tour) => {
+    if (statusFilter !== "ALL" && tour.status !== statusFilter) {
+      return false;
+    }
     if (!keyword) {
       return true;
     }
@@ -148,6 +152,18 @@ export default async function AdminTourListPage({ searchParams }: AdminTourListP
                 placeholder="Tên tour, tỉnh, điểm đi/đến..."
                 className="mt-1 block w-64 rounded-xl border border-[#a7d9c5] px-3 py-2 text-base text-[#123d31]"
               />
+            </label>
+            <label className="text-sm text-[#355a4d]">
+              Trạng thái
+              <select
+                name="status"
+                defaultValue={statusFilter}
+                className="mt-1 block rounded-xl border border-[#a7d9c5] bg-white px-3 py-2 text-base text-[#123d31]"
+              >
+                <option value="ALL">Tất cả</option>
+                <option value="PUBLISHED">PUBLISHED</option>
+                <option value="DRAFT">DRAFT</option>
+              </select>
             </label>
             <input type="hidden" name="size" value={pageSize} />
             <button

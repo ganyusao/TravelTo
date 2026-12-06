@@ -14,15 +14,15 @@ import com.nhattVim.TravelTo.tour.entity.Tour;
 import com.nhattVim.TravelTo.tour.repository.ReviewRepository;
 import com.nhattVim.TravelTo.tour.repository.TourRepository;
 import com.nhattVim.TravelTo.user.entity.User;
+import com.nhattVim.TravelTo.user.entity.UserRole;
 import com.nhattVim.TravelTo.user.repository.UserRepository;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -41,6 +41,20 @@ public class ReviewService {
 
         return new PagedResponse<>(
                 reviewPage.getContent().stream().map(this::mapToResponse).toList(),
+                reviewPage.getTotalElements(),
+                reviewPage.getTotalPages(),
+                reviewPage.getNumber(),
+                reviewPage.getSize()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<ReviewResponse> getAllAdminReviews(int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Review> reviewPage = reviewRepository.findAllByOrderByCreatedAtDesc(pageRequest);
+
+        return new PagedResponse<>(
+                reviewPage.getContent().stream().map(this::mapFlatResponse).toList(),
                 reviewPage.getTotalElements(),
                 reviewPage.getTotalPages(),
                 reviewPage.getNumber(),
@@ -68,30 +82,26 @@ public class ReviewService {
                     .orElseThrow(() -> new NotFoundException("Parent review not found"));
         }
 
-        if (parentReview == null) {
-            // Root comment. If rating is provided, check booking.
-            if (request.getRating() != null) {
-                boolean hasBooking = bookingRepository.existsByTourIdAndUserIdAndStatus(tourId, userId, BookingStatus.COMPLETED) 
-                        || bookingRepository.existsByTourIdAndUserIdAndStatus(tourId, userId, BookingStatus.CONFIRMED)
-                        || bookingRepository.existsByTourIdAndUserIdAndStatus(tourId, userId, BookingStatus.PENDING); 
-                
-                if (!hasBooking) {
-                    throw new BadRequestException("Bạn cần phải đặt tour này mới có thể đánh giá chấm điểm. Nếu chỉ muốn bình luận/hỏi đáp, vui lòng bỏ đánh giá sao.");
-                }
+        if (parentReview == null && request.getRating() != null) {
+            boolean hasConfirmedBooking =
+                    bookingRepository.existsByTourIdAndUserIdAndStatus(tourId, userId, BookingStatus.COMPLETED)
+                    || bookingRepository.existsByTourIdAndUserIdAndStatus(tourId, userId, BookingStatus.CONFIRMED);
+
+            if (!hasConfirmedBooking && user.getRole() != UserRole.ADMIN) {
+                throw new BadRequestException("Bạn cần có đơn đặt tour đã xác nhận hoặc hoàn thành để chấm điểm sao. Nếu chỉ muốn hỏi đáp, vui lòng bỏ chọn sao.");
             }
         }
 
         Review review = Review.builder()
                 .tour(tour)
                 .user(user)
-                .rating(request.getRating())
+                .rating(parentReview == null ? request.getRating() : null)
                 .comment(request.getComment())
                 .parentReview(parentReview)
                 .build();
 
         Review savedReview = reviewRepository.save(review);
 
-        // Notify parent author
         if (parentReview != null && !parentReview.getUser().getId().equals(user.getId())) {
             String msg = String.format("%s đã trả lời bình luận của bạn tại tour %s.", user.getFullName(), tour.getTitle());
             Notification notif = Notification.builder()
@@ -110,6 +120,8 @@ public class ReviewService {
     private ReviewResponse mapToResponse(Review review) {
         return ReviewResponse.builder()
                 .id(review.getId())
+                .tourId(review.getTour().getId())
+                .tourTitle(review.getTour().getTitle())
                 .rating(review.getRating())
                 .comment(review.getComment())
                 .createdAt(review.getCreatedAt())
@@ -117,8 +129,28 @@ public class ReviewService {
                         .id(review.getUser().getId())
                         .fullName(review.getUser().getFullName())
                         .avatarUrl(review.getUser().getAvatarUrl())
+                        .role(review.getUser().getRole().name())
                         .build())
-                .replies(review.getReplies() != null ? review.getReplies().stream().map(this::mapToResponse).collect(Collectors.toList()) : null)
+                .replies(review.getReplies() != null
+                        ? review.getReplies().stream().map(this::mapToResponse).collect(Collectors.toList())
+                        : null)
+                .build();
+    }
+
+    private ReviewResponse mapFlatResponse(Review review) {
+        return ReviewResponse.builder()
+                .id(review.getId())
+                .tourId(review.getTour().getId())
+                .tourTitle(review.getTour().getTitle())
+                .rating(review.getRating())
+                .comment(review.getComment())
+                .createdAt(review.getCreatedAt())
+                .user(ReviewResponse.UserDto.builder()
+                        .id(review.getUser().getId())
+                        .fullName(review.getUser().getFullName())
+                        .avatarUrl(review.getUser().getAvatarUrl())
+                        .role(review.getUser().getRole().name())
+                        .build())
                 .build();
     }
 
@@ -128,11 +160,18 @@ public class ReviewService {
                 .orElseThrow(() -> new NotFoundException("User not found"));
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new NotFoundException("Review not found"));
-                
-        if (!review.getUser().getId().equals(user.getId())) {
+
+        if (!review.getUser().getId().equals(user.getId()) && user.getRole() != UserRole.ADMIN) {
             throw new BadRequestException("Bạn không có quyền xóa bình luận này");
         }
-        
+
+        reviewRepository.delete(review);
+    }
+
+    @Transactional
+    public void deleteAdminReview(Long reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new NotFoundException("Review not found"));
         reviewRepository.delete(review);
     }
 }

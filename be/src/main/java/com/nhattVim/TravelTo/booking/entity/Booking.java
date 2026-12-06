@@ -82,6 +82,20 @@ public class Booking extends BaseAuditEntity {
   @Column(length = 1000)
   private String contactNotes;
 
+  @Column(length = 40)
+  private String voucherCode;
+
+  @Builder.Default
+  @Column(precision = 12, scale = 2)
+  private BigDecimal discountAmount = BigDecimal.ZERO;
+
+  @Builder.Default
+  @Column(length = 30)
+  private String paymentMethod = "VNPAY";
+
+  @Column(length = 500)
+  private String cancelReason;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private BookingStatus status;

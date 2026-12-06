@@ -47,11 +47,9 @@ function parseTourPayload(formData: FormData): AdminTourUpsertPayload | null {
   if (!provinceCode || !title || !summary || !description || !departureLocation || !destinationLocation) {
     return null;
   }
-
   if (!Number.isFinite(price) || !Number.isFinite(days) || !Number.isFinite(nights)) {
     return null;
   }
-
   if (price <= 0 || days < 1 || nights < 0) {
     return null;
   }
@@ -76,11 +74,14 @@ function parseTourPayload(formData: FormData): AdminTourUpsertPayload | null {
     transport: String(formData.get("transport") ?? "").trim(),
     promotion: String(formData.get("promotion") ?? "").trim(),
     notes: String(formData.get("notes") ?? "").trim(),
+    itinerary: String(formData.get("itinerary") ?? "").trim(),
+    includedServices: String(formData.get("includedServices") ?? "").trim(),
+    excludedServices: String(formData.get("excludedServices") ?? "").trim(),
     status: sanitizeStatus(String(formData.get("status") ?? "PUBLISHED")),
   };
 }
 
-function redirectWithError(basePath: string, message: string) {
+function redirectWithError(basePath: string, message: string): never {
   const encoded = encodeURIComponent(message);
   redirect(`${basePath}${basePath.includes("?") ? "&" : "?"}error=${encoded}`);
 }
@@ -88,30 +89,15 @@ function redirectWithError(basePath: string, message: string) {
 function parseDeparturePayload(formData: FormData): AdminTourDepartureUpsertPayload | null {
   const departureDate = String(formData.get("departureDate") ?? "").trim();
   const returnDate = String(formData.get("returnDate") ?? "").trim();
-
   const price = toNumber(formData.get("price"));
   const slotsTotal = toNumber(formData.get("slotsTotal"));
   const slotsAvailable = toNumber(formData.get("slotsAvailable"));
 
-  if (!departureDate || !returnDate) {
-    return null;
-  }
+  if (!departureDate || !returnDate) return null;
+  if (!Number.isFinite(price) || !Number.isFinite(slotsTotal) || !Number.isFinite(slotsAvailable)) return null;
+  if (price <= 0 || slotsTotal < 1 || slotsAvailable < 0 || slotsAvailable > slotsTotal) return null;
 
-  if (!Number.isFinite(price) || !Number.isFinite(slotsTotal) || !Number.isFinite(slotsAvailable)) {
-    return null;
-  }
-
-  if (price <= 0 || slotsTotal < 1 || slotsAvailable < 0 || slotsAvailable > slotsTotal) {
-    return null;
-  }
-
-  return {
-    departureDate,
-    returnDate,
-    price,
-    slotsTotal,
-    slotsAvailable,
-  };
+  return { departureDate, returnDate, price, slotsTotal, slotsAvailable };
 }
 
 async function requireAdminSession() {
@@ -125,101 +111,106 @@ async function requireAdminSession() {
 
 export async function createAdminTourAction(formData: FormData) {
   const token = await requireAdminSession();
-
   const payload = parseTourPayload(formData);
-  if (!payload) {
-    redirect("/admin/tours/new?error=invalid-form");
-  }
+  if (!payload) redirect("/admin/tours/new?error=invalid-form");
+
+  let createdId: number | null = null;
+  let errMsg: string | null = null;
+  let expired = false;
 
   try {
     const created = await createAdminTour(token, payload);
-    redirect(`/admin/tours/${created.id}?saved=1`);
+    createdId = created.id;
   } catch (error) {
     if (error instanceof ApiHttpError && (error.status === 401 || error.status === 403)) {
-      redirect("/login?reason=session-expired");
+      expired = true;
+    } else {
+      errMsg = error instanceof ApiHttpError ? error.message : "Không thể tạo tour";
     }
-
-    const message = error instanceof ApiHttpError ? error.message : "Không thể tạo tour";
-    redirectWithError("/admin/tours/new", message);
   }
+
+  if (expired) redirect("/login?reason=session-expired");
+  if (errMsg || !createdId) redirectWithError("/admin/tours/new", errMsg || "Không thể tạo tour");
+  redirect(`/admin/tours/${createdId}?saved=1`);
 }
 
 export async function updateAdminTourAction(formData: FormData) {
   const token = await requireAdminSession();
-
   const tourId = toNumber(formData.get("tourId"));
-  if (!Number.isFinite(tourId) || tourId <= 0) {
-    redirect("/admin/tours?error=invalid-tour-id");
-  }
+  if (!Number.isFinite(tourId) || tourId <= 0) redirect("/admin/tours?error=invalid-tour-id");
 
   const payload = parseTourPayload(formData);
-  if (!payload) {
-    redirect(`/admin/tours/${tourId}?mode=edit&error=invalid-form`);
-  }
+  if (!payload) redirect(`/admin/tours/${tourId}?error=invalid-form`);
+
+  let errMsg: string | null = null;
+  let expired = false;
 
   try {
-    const updated = await updateAdminTour(token, tourId, payload);
-    redirect(`/admin/tours/${updated.id}?updated=1`);
+    await updateAdminTour(token, tourId, payload);
   } catch (error) {
     if (error instanceof ApiHttpError && (error.status === 401 || error.status === 403)) {
-      redirect("/login?reason=session-expired");
+      expired = true;
+    } else {
+      errMsg = error instanceof ApiHttpError ? error.message : "Không thể cập nhật tour";
     }
-
-    const message = error instanceof ApiHttpError ? error.message : "Không thể cập nhật tour";
-    redirectWithError(`/admin/tours/${tourId}?mode=edit`, message);
   }
+
+  if (expired) redirect("/login?reason=session-expired");
+  if (errMsg) redirectWithError(`/admin/tours/${tourId}`, errMsg);
+  redirect(`/admin/tours/${tourId}?updated=1`);
 }
 
 export async function deleteAdminTourAction(formData: FormData) {
   const token = await requireAdminSession();
-
   const tourId = toNumber(formData.get("tourId"));
-  if (!Number.isFinite(tourId) || tourId <= 0) {
-    redirect("/admin/tours?error=invalid-tour-id");
-  }
+  if (!Number.isFinite(tourId) || tourId <= 0) redirect("/admin/tours?error=invalid-tour-id");
+
+  let errMsg: string | null = null;
+  let expired = false;
 
   try {
     await deleteAdminTour(token, tourId);
-    redirect("/admin/tours?deleted=1");
   } catch (error) {
     if (error instanceof ApiHttpError && (error.status === 401 || error.status === 403)) {
-      redirect("/login?reason=session-expired");
+      expired = true;
+    } else {
+      errMsg = error instanceof ApiHttpError ? error.message : "Không thể xóa tour";
     }
-
-    const message = error instanceof ApiHttpError ? error.message : "Không thể xóa tour";
-    redirectWithError("/admin/tours", message);
   }
+
+  if (expired) redirect("/login?reason=session-expired");
+  if (errMsg) redirectWithError("/admin/tours", errMsg);
+  redirect("/admin/tours?deleted=1");
 }
 
 export async function createAdminDepartureAction(formData: FormData) {
   const token = await requireAdminSession();
-
   const tourId = toNumber(formData.get("tourId"));
-  if (!Number.isFinite(tourId) || tourId <= 0) {
-    redirect("/admin/tours?error=invalid-tour-id");
-  }
+  if (!Number.isFinite(tourId) || tourId <= 0) redirect("/admin/tours?error=invalid-tour-id");
 
   const payload = parseDeparturePayload(formData);
-  if (!payload) {
-    redirect(`/admin/tours/${tourId}?error=invalid-departure-form`);
-  }
+  if (!payload) redirect(`/admin/tours/${tourId}?error=invalid-departure-form`);
+
+  let errMsg: string | null = null;
+  let expired = false;
 
   try {
     await createAdminTourDeparture(token, tourId, payload);
-    redirect(`/admin/tours/${tourId}?departureSaved=1`);
   } catch (error) {
     if (error instanceof ApiHttpError && (error.status === 401 || error.status === 403)) {
-      redirect("/login?reason=session-expired");
+      expired = true;
+    } else {
+      errMsg = error instanceof ApiHttpError ? error.message : "Không thể thêm đợt khởi hành";
     }
-
-    const message = error instanceof ApiHttpError ? error.message : "Không thể thêm đợt khởi hành";
-    redirectWithError(`/admin/tours/${tourId}`, message);
   }
+
+  if (expired) redirect("/login?reason=session-expired");
+  if (errMsg) redirectWithError(`/admin/tours/${tourId}`, errMsg);
+  redirect(`/admin/tours/${tourId}?departureSaved=1`);
 }
 
 export async function updateAdminDepartureAction(formData: FormData) {
   const token = await requireAdminSession();
-
   const tourId = toNumber(formData.get("tourId"));
   const departureId = toNumber(formData.get("departureId"));
   if (!Number.isFinite(tourId) || tourId <= 0 || !Number.isFinite(departureId) || departureId <= 0) {
@@ -227,41 +218,48 @@ export async function updateAdminDepartureAction(formData: FormData) {
   }
 
   const payload = parseDeparturePayload(formData);
-  if (!payload) {
-    redirect(`/admin/tours/${tourId}?error=invalid-departure-form`);
-  }
+  if (!payload) redirect(`/admin/tours/${tourId}?error=invalid-departure-form`);
+
+  let errMsg: string | null = null;
+  let expired = false;
 
   try {
     await updateAdminTourDeparture(token, tourId, departureId, payload);
-    redirect(`/admin/tours/${tourId}?departureUpdated=1`);
   } catch (error) {
     if (error instanceof ApiHttpError && (error.status === 401 || error.status === 403)) {
-      redirect("/login?reason=session-expired");
+      expired = true;
+    } else {
+      errMsg = error instanceof ApiHttpError ? error.message : "Không thể cập nhật đợt khởi hành";
     }
-
-    const message = error instanceof ApiHttpError ? error.message : "Không thể cập nhật đợt khởi hành";
-    redirectWithError(`/admin/tours/${tourId}`, message);
   }
+
+  if (expired) redirect("/login?reason=session-expired");
+  if (errMsg) redirectWithError(`/admin/tours/${tourId}`, errMsg);
+  redirect(`/admin/tours/${tourId}?departureUpdated=1`);
 }
 
 export async function deleteAdminDepartureAction(formData: FormData) {
   const token = await requireAdminSession();
-
   const tourId = toNumber(formData.get("tourId"));
   const departureId = toNumber(formData.get("departureId"));
   if (!Number.isFinite(tourId) || tourId <= 0 || !Number.isFinite(departureId) || departureId <= 0) {
     redirect("/admin/tours?error=invalid-tour-id");
   }
 
+  let errMsg: string | null = null;
+  let expired = false;
+
   try {
     await deleteAdminTourDeparture(token, tourId, departureId);
-    redirect(`/admin/tours/${tourId}?departureDeleted=1`);
   } catch (error) {
     if (error instanceof ApiHttpError && (error.status === 401 || error.status === 403)) {
-      redirect("/login?reason=session-expired");
+      expired = true;
+    } else {
+      errMsg = error instanceof ApiHttpError ? error.message : "Không thể xóa đợt khởi hành";
     }
-
-    const message = error instanceof ApiHttpError ? error.message : "Không thể xóa đợt khởi hành";
-    redirectWithError(`/admin/tours/${tourId}`, message);
   }
+
+  if (expired) redirect("/login?reason=session-expired");
+  if (errMsg) redirectWithError(`/admin/tours/${tourId}`, errMsg);
+  redirect(`/admin/tours/${tourId}?departureDeleted=1`);
 }

@@ -97,6 +97,15 @@ public class Tour extends BaseAuditEntity {
   @Column(length = 1200)
   private String notes;
 
+  @Column(length = 6000)
+  private String itinerary;
+
+  @Column(length = 1500)
+  private String includedServices;
+
+  @Column(length = 1500)
+  private String excludedServices;
+
   @Column(nullable = false)
   private int slotsTotal;
 

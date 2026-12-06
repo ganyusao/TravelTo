@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,17 +19,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import org.springframework.web.bind.annotation.DeleteMapping;
-
 @RestController
-@RequestMapping("/api/v1/tours")
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class ReviewController {
 
     private final ReviewService reviewService;
     private final JwtService jwtService;
 
-    @GetMapping("/{tourId}/reviews")
+    @GetMapping("/tours/{tourId}/reviews")
     public ResponseEntity<PagedResponse<ReviewResponse>> getTourReviews(
             @PathVariable Long tourId,
             @RequestParam(defaultValue = "0") int page,
@@ -36,7 +35,7 @@ public class ReviewController {
         return ResponseEntity.ok(reviewService.getTourReviews(tourId, page, size));
     }
 
-    @PostMapping("/{tourId}/reviews")
+    @PostMapping("/tours/{tourId}/reviews")
     public ResponseEntity<ReviewResponse> createReview(
             @PathVariable Long tourId,
             @Valid @RequestBody ReviewRequest request,
@@ -46,7 +45,7 @@ public class ReviewController {
         return ResponseEntity.status(HttpStatus.CREATED).body(reviewService.createReviewByEmail(tourId, email, request));
     }
 
-    @DeleteMapping("/{tourId}/reviews/{reviewId}")
+    @DeleteMapping("/tours/{tourId}/reviews/{reviewId}")
     public ResponseEntity<Void> deleteReview(
             @PathVariable Long tourId,
             @PathVariable Long reviewId,
@@ -54,6 +53,19 @@ public class ReviewController {
         String jwt = token.substring(7);
         String email = jwtService.extractEmail(jwt);
         reviewService.deleteReviewByEmail(reviewId, email);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/admin/reviews")
+    public ResponseEntity<PagedResponse<ReviewResponse>> getAdminReviews(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(reviewService.getAllAdminReviews(page, size));
+    }
+
+    @DeleteMapping("/admin/reviews/{reviewId}")
+    public ResponseEntity<Void> deleteAdminReview(@PathVariable Long reviewId) {
+        reviewService.deleteAdminReview(reviewId);
         return ResponseEntity.noContent().build();
     }
 }

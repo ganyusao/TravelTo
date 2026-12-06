@@ -2,7 +2,9 @@ package com.nhattVim.TravelTo.user.controller;
 
 import com.nhattVim.TravelTo.tour.dto.PagedResponse;
 import com.nhattVim.TravelTo.user.dto.UserDto;
+import com.nhattVim.TravelTo.user.dto.UserLockUpdateRequest;
 import com.nhattVim.TravelTo.user.dto.UserStatusUpdateRequest;
+import com.nhattVim.TravelTo.user.entity.UserRole;
 import com.nhattVim.TravelTo.user.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -26,14 +28,22 @@ public class AdminUserController {
 
   @GetMapping
   public ResponseEntity<PagedResponse<UserDto>> getAllUsers(
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) UserRole role,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "10") int size) {
-    return ResponseEntity.ok(userService.getAllUsers(page, size));
+    return ResponseEntity.ok(userService.getAllUsers(q, role, page, size));
   }
 
   @PatchMapping("/{id}/role")
   public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id,
       @Valid @RequestBody UserStatusUpdateRequest request) {
     return ResponseEntity.ok(userService.updateUserRole(id, request));
+  }
+
+  @PatchMapping("/{id}/lock")
+  public ResponseEntity<UserDto> updateUserLock(@PathVariable Long id,
+      @Valid @RequestBody UserLockUpdateRequest request) {
+    return ResponseEntity.ok(userService.updateUserLock(id, request.locked()));
   }
 }
