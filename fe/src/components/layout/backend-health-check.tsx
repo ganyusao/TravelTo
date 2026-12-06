@@ -63,7 +63,7 @@ export function BackendHealthCheck() {
     >
       <AlertTriangle className="h-4 w-4 shrink-0 text-[#b54315]" aria-hidden="true" />
       <p className="flex-1 font-medium">
-        Chưa kết nối được máy chủ backend (cổng 8080). Đang tự kiểm tra lại...
+        Máy chủ dữ liệu đang khởi động hoặc tạm gián đoạn. Đang tự kết nối lại...
       </p>
       <button
         type="button"
