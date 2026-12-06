@@ -8,6 +8,8 @@ import { DestinationsSection } from "@/components/home/destinations-section";
 import { getActiveVouchers, getHighlights } from "@/lib/api/public";
 import { formatCurrencyVnd } from "@/lib/format";
 
+export const dynamic = "force-dynamic";
+
 const VALUE_PILLARS = [
   {
     icon: CalendarCheck2,

@@ -25,6 +25,7 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
+    signal: options.signal ?? AbortSignal.timeout(15000),
     headers: {
       "Content-Type": "application/json",
       ...(options.headers ?? {}),
